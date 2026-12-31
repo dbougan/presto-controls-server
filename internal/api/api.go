@@ -98,8 +98,8 @@ func (s *Server) Handler() http.Handler {
 	return mux
 }
 
-// lightsState and lightsDo serve the phone's Lights screen. A problem is
-// "available": false for the phone, the reason only in the log.
+// lightsState and lightsDo serve the phone's Lights screen.
+// The phone gets a short explanation. The log retains the underlying error.
 func (s *Server) lightsState(w http.ResponseWriter, r *http.Request) {
 	s.lightsReply(w, r, func(ctx context.Context, id string) (lights.State, error) { return s.Lights.State(ctx, id) })
 }
@@ -115,7 +115,7 @@ func (s *Server) lightsDo(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) lightsReply(w http.ResponseWriter, r *http.Request, f func(context.Context, string) (lights.State, error)) {
 	if s.Lights == nil {
-		writeJSON(w, http.StatusOK, lights.State{Presets: []lights.Preset{}})
+		writeJSON(w, http.StatusOK, lights.State{Problem: "Lights not configured", Presets: []lights.Preset{}})
 		return
 	}
 	id := caller(r).ID
@@ -125,6 +125,14 @@ func (s *Server) lightsReply(w http.ResponseWriter, r *http.Request, f func(cont
 	}
 	if err != nil {
 		st.Available = false
+		switch {
+		case errors.Is(err, lights.ErrNotSet):
+			st.Problem = "Lights not configured"
+		case r.Method == http.MethodPost:
+			st.Problem = "Couldn’t change lights"
+		case st.Problem == "":
+			st.Problem = "Check Home Assistant"
+		}
 	}
 	if st.Presets == nil {
 		st.Presets = []lights.Preset{}

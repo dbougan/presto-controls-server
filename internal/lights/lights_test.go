@@ -151,3 +151,27 @@ func TestAdaptive(t *testing.T) {
 		t.Fatal("an unconfigured script was allowed")
 	}
 }
+
+func TestUnavailableRoom(t *testing.T) {
+	st, err := roomState(State{}, entity{ID: "light.hall", State: "unavailable"})
+	if err == nil || st.Available || st.Problem != "Room lights unavailable" || !strings.Contains(err.Error(), "light.hall") {
+		t.Fatal(st, err)
+	}
+}
+
+func TestOldDefaults(t *testing.T) {
+	ctx := context.Background()
+	s := newService(t)
+	const old = "Bright = white 4000 100%\nWarm = white 2700 70%\nCozy = white 2200 30%\nParty = purple blue pink 60%\nChristmas = red green 50%\n"
+	for input, want := range map[string]string{
+		old: FormatPresets(DefaultPresets),
+		old + "Desk = white 3300 80%\n": old + "Desk = white 3300 80%\n",
+	} {
+		if err := s.SetDevice(ctx, "admin", "a", "", input, ""); err != nil {
+			t.Fatal(err)
+		}
+		if d, err := s.DeviceSettings(ctx, "a"); err != nil || FormatPresets(d.Presets) != want {
+			t.Fatal(d, err)
+		}
+	}
+}

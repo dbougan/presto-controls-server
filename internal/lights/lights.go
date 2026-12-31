@@ -112,7 +112,7 @@ func (s *Service) SetConnection(ctx context.Context, who, address, token string)
 // Device is what a phone's lights are set to.
 type Device struct {
 	Script  string   `json:"script,omitempty"` // chosen by an admin, never by a phone
-	Room    string   `json:"room"` // Home Assistant entity, e.g. light.living_room
+	Room    string   `json:"room"`             // Home Assistant entity, e.g. light.living_room
 	Presets []Preset `json:"presets,omitempty"`
 }
 
@@ -288,6 +288,7 @@ func members(room entity, all []entity) []string {
 
 // State is what the phone's Lights screen shows (GET /v1/device/lights).
 type State struct {
+	Problem    string   `json:"problem,omitempty"`
 	Live       bool     `json:"live,omitempty"`
 	Adaptive   bool     `json:"adaptive,omitempty"`
 	RoomID     string   `json:"room_id,omitempty"`
@@ -303,7 +304,7 @@ type State struct {
 
 // Command is what the phone asks for (POST /v1/device/lights).
 type Command struct {
-	Action     string `json:"action"` // on, off, preset, set
+	Action     string `json:"action"` // on, off, preset, set, adaptive
 	Preset     string `json:"preset,omitempty"`
 	Brightness int    `json:"brightness_pct,omitempty"`
 	Kelvin     int    `json:"kelvin,omitempty"`
@@ -326,7 +327,8 @@ func (s *Service) State(ctx context.Context, device string) (State, error) {
 
 func roomState(st State, e entity) (State, error) {
 	if e.State != "on" && e.State != "off" {
-		return st, fmt.Errorf("Home Assistant says %s is %s", room, e.State)
+		st.Problem = "Room lights unavailable"
+		return st, fmt.Errorf("Home Assistant says %s is %s", e.ID, e.State)
 	}
 	st.Available, st.Room, st.On = true, e.name(), e.State == "on"
 	if b, ok := e.Attr["brightness"].(float64); ok && st.On {
