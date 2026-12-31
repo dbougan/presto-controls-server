@@ -164,7 +164,7 @@ func TestOldDefaults(t *testing.T) {
 	s := newService(t)
 	const old = "Bright = white 4000 100%\nWarm = white 2700 70%\nCozy = white 2200 30%\nParty = purple blue pink 60%\nChristmas = red green 50%\n"
 	for input, want := range map[string]string{
-		old: FormatPresets(DefaultPresets),
+		old:                             FormatPresets(DefaultPresets),
 		old + "Desk = white 3300 80%\n": old + "Desk = white 3300 80%\n",
 	} {
 		if err := s.SetDevice(ctx, "admin", "a", "", input, ""); err != nil {

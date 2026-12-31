@@ -30,7 +30,7 @@ func (s *Service) Watch(ctx context.Context, phones Phones, log *slog.Logger) {
 				delay = time.Second
 			}
 			if err != nil && ctx.Err() == nil {
-				log.Warn("Live lights disconnected, using polling", "retry", delay)
+				log.Warn("Live lights disconnected, using polling", "retry", delay, "err", err)
 			}
 		}
 		select {

@@ -288,10 +288,10 @@ func members(room entity, all []entity) []string {
 
 // State is what the phone's Lights screen shows (GET /v1/device/lights).
 type State struct {
-	Problem    string   `json:"problem,omitempty"`
-	Live       bool     `json:"live,omitempty"`
-	Adaptive   bool     `json:"adaptive,omitempty"`
-	RoomID     string   `json:"room_id,omitempty"`
+	Problem    string `json:"problem,omitempty"`
+	Live       bool   `json:"live,omitempty"`
+	Adaptive   bool   `json:"adaptive,omitempty"`
+	RoomID     string `json:"room_id,omitempty"`
 	script     string
 	Available  bool     `json:"available"` // false: "Lights unavailable"
 	Room       string   `json:"room,omitempty"`
