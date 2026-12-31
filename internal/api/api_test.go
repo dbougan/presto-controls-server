@@ -313,7 +313,7 @@ func TestLights(t *testing.T) {
 	}
 	fake, ha := lightstest.New(t)
 	e.srv.Lights = &lights.Service{Store: e.srv.Store, HTTP: lights.NewHTTPClient(""), AllowHTTP: true}
-	if e.do(c, "GET", "/v1/device/lights", nil, nil, &st); st.Available || st.Problem != "Lights not configured" || len(st.Presets) != 3 {
+	if e.do(c, "GET", "/v1/device/lights", nil, nil, &st); st.Available || st.Problem != "Lights not configured" || len(st.Presets) != 4 {
 		t.Fatalf("not set up: %+v", st)
 	}
 	if err := e.srv.Lights.SetConnection(ctx, "tester", ha.URL, "good"); err != nil {
@@ -338,7 +338,7 @@ func TestLights(t *testing.T) {
 		t.Error("it reached Home Assistant")
 	}
 	ha.Close()
-	if e.do(c, "GET", "/v1/device/lights", nil, nil, &st); st.Available || st.Problem != "Check Home Assistant" || len(st.Presets) != 3 {
+	if e.do(c, "GET", "/v1/device/lights", nil, nil, &st); st.Available || st.Problem != "Check Home Assistant" || len(st.Presets) != 4 {
 		t.Errorf("Home Assistant down: %+v", st)
 	}
 }

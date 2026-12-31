@@ -25,7 +25,7 @@ func TestLights(t *testing.T) {
 	s := newService(t)
 	const dev = "0123"
 
-	if st, err := s.State(ctx, dev); err != ErrNotSet || st.Available || len(st.Presets) != 3 {
+	if st, err := s.State(ctx, dev); err != ErrNotSet || st.Available || len(st.Presets) != 4 {
 		t.Fatalf("before setup: %+v %v", st, err)
 	}
 	if err := s.SetConnection(ctx, "tester", ts.URL, "bad"); err == nil || !strings.Contains(err.Error(), "refused the token") {
@@ -98,17 +98,17 @@ turn_on {"brightness_pct":80,"entity_id":"light.lamp_3","rgb_color":[255,0,0]}`}
 	if err := s.SetDevice(ctx, "tester", "other", "light.kitchen", "", ""); err != nil {
 		t.Fatal(err)
 	}
-	if st, _ := s.State(ctx, "other"); st.On || st.Color != "#ff0000" || st.Brightness != 0 || len(st.Presets) != 3 {
+	if st, _ := s.State(ctx, "other"); st.On || st.Color != "#ff0000" || st.Brightness != 0 || len(st.Presets) != 4 {
 		t.Errorf("kitchen: %+v", st)
 	}
 }
 
 func TestPresets(t *testing.T) {
 	text := FormatPresets(DefaultPresets)
-	if text != "Bright = white 4000 100%\nRelax = white 2700 40%\nNightlight = white 2000 5%\n" {
+	if text != "Bright = white 4000 100%\nRelax = white 2700 40%\nNightlight = white 2000 5%\nParty = magenta orange teal purple 70%\n" {
 		t.Errorf("defaults: %q", text)
 	}
-	if ps, err := ParsePresets(text); err != nil || len(ps) != 3 || ps[2].Brightness != 5 {
+	if ps, err := ParsePresets(text); err != nil || len(ps) != 4 || ps[2].Brightness != 5 || len(ps[3].Colors) != 4 {
 		t.Errorf("round trip: %+v %v", ps, err)
 	}
 	if ps, err := ParsePresets("Odd = #A0b0C0 5%"); err != nil || FormatPresets(ps) != "Odd = #a0b0c0 5%\n" {

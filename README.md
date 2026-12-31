@@ -86,8 +86,9 @@ Released into the public domain under the Unlicense: see `LICENSE`.
 ## Room controls
 
 The first three presets and first three favorite playlists are shortcuts on Home.
-The new lighting defaults are Bright (4000 K, 100%), Relax (2700 K, 40%) and
-Nightlight (2000 K, 5%). An exact copy of the original five defaults follows
+The new lighting defaults are Bright (4000 K, 100%), Relax (2700 K, 40%),
+Nightlight (2000 K, 5%) and Party (magenta, orange, teal and purple, 70%).
+An exact copy of the original five defaults follows
 the upgrade. Custom lists stay intact.
 
 Under the phone's Settings → Lights, select an optional Home Assistant script
