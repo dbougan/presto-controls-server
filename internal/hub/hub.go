@@ -292,3 +292,32 @@ func (h *Hub) Request(ctx context.Context, id, typ string, body any) (wire.Ack, 
 		return wire.Ack{}, errors.New("no ack from device")
 	}
 }
+
+// ConnectedIDs takes a snapshot without holding the lock during room lookups.
+func (h *Hub) ConnectedIDs() []string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	ids := make([]string, 0, len(h.conns))
+	for id := range h.conns {
+		ids = append(ids, id)
+	}
+	return ids
+}
+
+// Notify is for replaceable snapshots. Never block other rooms or wait for an ack.
+// A full queue is repaired by the phone's periodic read.
+func (h *Hub) Notify(id, typ string, body any) {
+	env, err := wire.NewEnvelope(typ, body)
+	if err != nil {
+		return
+	}
+	env.ID = ""
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if c := h.conns[id]; c != nil {
+		select {
+		case c.out <- env:
+		default:
+		}
+	}
+}

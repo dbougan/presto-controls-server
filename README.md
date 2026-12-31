@@ -82,3 +82,21 @@ never goes on the server.
 ## License
 
 Released into the public domain under the Unlicense: see `LICENSE`.
+
+## Room controls
+
+The first three presets and first three favorite playlists are shortcuts on Home.
+The new lighting defaults are Bright (4000 K, 100%), Relax (2700 K, 40%) and
+Nightlight (2000 K, 5%). An exact copy of the original five defaults follows
+the upgrade. Custom lists stay intact.
+
+Under the phone's Settings → Lights, select an optional Home Assistant script
+for Adaptive. It runs via script.turn_on without arguments. Choose a script
+that restores automatic control for just that room. The phone can ask for
+Adaptive but cannot provide a script ID. Last used is remembered by the phone.
+
+The server shares one Home Assistant WebSocket subscription to state_changed.
+It sends a lights.state snapshot on the existing channel to each connected
+phone assigned to that room. Only the same fields as a lights GET are sent.
+Allow /api/websocket through the Home Assistant reverse proxy. REST remains
+available when subscriptions fail. Upgrade the server before the controls app.

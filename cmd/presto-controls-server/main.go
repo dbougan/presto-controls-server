@@ -152,6 +152,7 @@ func serve(cfg Config) error {
 		eng.ServerCertExpiry = leaf.NotAfter
 	}
 	go eng.Run(ctx, 30*time.Second)
+	go srv.Lights.Watch(ctx, srv.Hub, log)
 
 	adm, err := startAdmin(ctx, cfg.AdminSocket, srv, eng, log)
 	if err != nil {

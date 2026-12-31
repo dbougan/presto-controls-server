@@ -16,6 +16,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"presto-controls-server/internal/store"
@@ -35,6 +36,7 @@ type Service struct {
 	HTTP  *http.Client
 	// AllowHTTP permits a plain http:// Home Assistant (tests only).
 	AllowHTTP bool
+	live      atomic.Bool
 }
 
 // NewHTTPClient returns a client for Home Assistant. If dns is set
@@ -286,6 +288,7 @@ func members(room entity, all []entity) []string {
 
 // State is what the phone's Lights screen shows (GET /v1/device/lights).
 type State struct {
+	Live       bool     `json:"live,omitempty"`
 	Adaptive   bool     `json:"adaptive,omitempty"`
 	RoomID     string   `json:"room_id,omitempty"`
 	script     string
@@ -318,7 +321,11 @@ func (s *Service) State(ctx context.Context, device string) (State, error) {
 	if err := s.ha(ctx, c, "GET", "/api/states/"+url.PathEscape(room), nil, &e); err != nil {
 		return st, err
 	}
-	if e.State == "unavailable" || e.State == "unknown" {
+	return roomState(st, e)
+}
+
+func roomState(st State, e entity) (State, error) {
+	if e.State != "on" && e.State != "off" {
 		return st, fmt.Errorf("Home Assistant says %s is %s", room, e.State)
 	}
 	st.Available, st.Room, st.On = true, e.name(), e.State == "on"
@@ -345,6 +352,7 @@ func (s *Service) setup(ctx context.Context, device string) (State, string, conn
 	if err != nil {
 		return st, "", connection{}, err
 	}
+	st.Live = s.live.Load()
 	st.Presets = d.Presets
 	st.RoomID, st.Adaptive, st.script = d.Room, d.Script != "", d.Script
 	c, err := s.connection(ctx)
