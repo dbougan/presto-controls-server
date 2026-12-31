@@ -16,6 +16,8 @@ import (
 type lightsForm struct {
 	Address    string // Home Assistant; "" until connected
 	Rooms      []lights.Room
+	Scripts    []lights.Room
+	Script     string
 	RoomsError string
 	Room       string
 	Presets    string
@@ -36,9 +38,9 @@ func (s *Server) lightsForm(r *http.Request, id string, typed bool) (*lightsForm
 	if err != nil {
 		return nil, err
 	}
-	f.Room, f.Presets = d.Room, lights.FormatPresets(d.Presets)
+	f.Script, f.Room, f.Presets = d.Script, d.Room, lights.FormatPresets(d.Presets)
 	if typed && r.PostForm.Has("presets") {
-		f.Room, f.Presets = r.PostForm.Get("room"), r.PostForm.Get("presets")
+		f.Script, f.Room, f.Presets = r.PostForm.Get("adaptive"), r.PostForm.Get("room"), r.PostForm.Get("presets")
 	}
 	var words []string
 	for _, c := range lights.Swatches {
@@ -48,7 +50,7 @@ func (s *Server) lightsForm(r *http.Request, id string, typed bool) (*lightsForm
 	if f.Address != "" {
 		ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 		defer cancel()
-		if f.Rooms, err = l.Rooms(ctx); err != nil {
+		if f.Rooms, f.Scripts, err = l.Choices(ctx); err != nil {
 			f.RoomsError = err.Error()
 		}
 	}

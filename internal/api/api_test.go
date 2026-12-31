@@ -313,22 +313,22 @@ func TestLights(t *testing.T) {
 	}
 	fake, ha := lightstest.New(t)
 	e.srv.Lights = &lights.Service{Store: e.srv.Store, HTTP: lights.NewHTTPClient(""), AllowHTTP: true}
-	if e.do(c, "GET", "/v1/device/lights", nil, nil, &st); st.Available || len(st.Presets) != 5 {
+	if e.do(c, "GET", "/v1/device/lights", nil, nil, &st); st.Available || len(st.Presets) != 3 {
 		t.Fatalf("not set up: %+v", st)
 	}
 	if err := e.srv.Lights.SetConnection(ctx, "tester", ha.URL, "good"); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.srv.Lights.SetDevice(ctx, "tester", id, "light.living_room", ""); err != nil {
+	if err := e.srv.Lights.SetDevice(ctx, "tester", id, "light.living_room", "", ""); err != nil {
 		t.Fatal(err)
 	}
 	if e.do(c, "GET", "/v1/device/lights", nil, nil, &st); !st.Available || st.Room != "Living room" || st.Brightness != 70 {
 		t.Fatalf("state: %+v", st)
 	}
-	if code := e.do(c, "POST", "/v1/device/lights", lights.Command{Action: "preset", Preset: "Warm"}, nil, &st); code != 200 || !st.Available {
+	if code := e.do(c, "POST", "/v1/device/lights", lights.Command{Action: "preset", Preset: "Relax"}, nil, &st); code != 200 || !st.Available {
 		t.Errorf("preset: %d %+v", code, st)
 	}
-	if got := fake.Took(); got != `turn_on {"brightness_pct":70,"color_temp_kelvin":2700,"entity_id":"light.living_room"}` {
+	if got := fake.Took(); got != `turn_on {"brightness_pct":40,"color_temp_kelvin":2700,"entity_id":"light.living_room"}` {
 		t.Errorf("sent %s", got)
 	}
 	if code := e.do(c, "POST", "/v1/device/lights", map[string]any{"action": "off", "entity_id": "light.kitchen"}, nil, nil); code != 400 {
@@ -338,7 +338,7 @@ func TestLights(t *testing.T) {
 		t.Error("it reached Home Assistant")
 	}
 	ha.Close()
-	if e.do(c, "GET", "/v1/device/lights", nil, nil, &st); st.Available || len(st.Presets) != 5 {
+	if e.do(c, "GET", "/v1/device/lights", nil, nil, &st); st.Available || len(st.Presets) != 3 {
 		t.Errorf("Home Assistant down: %+v", st)
 	}
 }

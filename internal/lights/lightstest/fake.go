@@ -26,6 +26,7 @@ func New(t testing.TB) (*Fake, *httptest.Server) {
 		"light.lamp_2":     {"friendly_name": "Lamp 2"},
 		"light.lamp_3":     {"friendly_name": "Lamp 3"},
 		"light.kitchen":    {"friendly_name": "Kitchen", "entity_id": []any{"light.k1"}, "rgb_color": []any{255.0, 0.0, 0.0}, "color_mode": "xy", "brightness": 255.0},
+		"script.adapt":      {"friendly_name": "Restore lights"},
 		"switch.garage":    {"friendly_name": "Garage door"},
 		"light.lonely_one": {"friendly_name": "Lonely"},
 	}}
@@ -59,7 +60,7 @@ func New(t testing.TB) (*Fake, *httptest.Server) {
 				return
 			}
 			_ = json.NewEncoder(w).Encode(state(id))
-		case strings.HasPrefix(r.URL.Path, "/api/services/light/"):
+		case strings.HasPrefix(r.URL.Path, "/api/services/light/"), r.URL.Path == "/api/services/script/turn_on":
 			var b map[string]any
 			_ = json.NewDecoder(r.Body).Decode(&b)
 			out, _ := json.Marshal(b)

@@ -334,8 +334,8 @@ func TestLightsSettings(t *testing.T) {
 		!strings.Contains(body, "Nope = white 50%") {
 		t.Error("bad presets: no error, or what was typed is lost")
 	}
-	if _, path, body := s.post("/device/"+devID+"/lights", "room", "light.living_room", "presets", ""); path != set ||
-		!strings.Contains(body, "Lights saved") || !strings.Contains(body, `value="light.living_room" selected`) || !strings.Contains(body, "Cozy = white 2200 30%") {
+	if _, path, body := s.post("/device/"+devID+"/lights", "room", "light.living_room", "presets", "", "adaptive", "script.adapt"); path != set ||
+		!strings.Contains(body, "Lights saved") || !strings.Contains(body, `value="light.living_room" selected`) || !strings.Contains(body, `value="script.adapt" selected`) || !strings.Contains(body, "Relax = white 2700 40%") {
 		t.Errorf("saving: at %s", path)
 	}
 	if _, _, body := s.get("/device/" + devID); !strings.Contains(body, "Living room: on, 70%, white 2700 K") {

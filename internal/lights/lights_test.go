@@ -25,7 +25,7 @@ func TestLights(t *testing.T) {
 	s := newService(t)
 	const dev = "0123"
 
-	if st, err := s.State(ctx, dev); err != ErrNotSet || st.Available || len(st.Presets) != 5 {
+	if st, err := s.State(ctx, dev); err != ErrNotSet || st.Available || len(st.Presets) != 3 {
 		t.Fatalf("before setup: %+v %v", st, err)
 	}
 	if err := s.SetConnection(ctx, "tester", ts.URL, "bad"); err == nil || !strings.Contains(err.Error(), "refused the token") {
@@ -44,14 +44,14 @@ func TestLights(t *testing.T) {
 		t.Errorf("address %q", a)
 	}
 
-	rooms, err := s.Rooms(ctx)
+	rooms, _, err := s.Choices(ctx)
 	if err != nil || len(rooms) != 2 || rooms[0].Name != "Kitchen" || rooms[1].ID != "light.living_room" {
 		t.Fatalf("rooms: %+v %v", rooms, err)
 	}
-	if err := s.SetDevice(ctx, "tester", dev, "light.lonely_one", ""); err == nil {
+	if err := s.SetDevice(ctx, "tester", dev, "light.lonely_one", "", ""); err == nil {
 		t.Error("a single light accepted as a room")
 	}
-	if err := s.SetDevice(ctx, "tester", dev, "light.living_room", "Dim = white 2200 10%\nDisco = red blue 80%\nOne = #00ff00 40%"); err != nil {
+	if err := s.SetDevice(ctx, "tester", dev, "light.living_room", "Dim = white 2200 10%\nDisco = red blue 80%\nOne = #00ff00 40%", ""); err != nil {
 		t.Fatal(err)
 	}
 
@@ -95,20 +95,20 @@ turn_on {"brightness_pct":80,"entity_id":"light.lamp_3","rgb_color":[255,0,0]}`}
 	if _, err := s.Do(ctx, "other", Command{Action: "off"}); err != ErrNotSet {
 		t.Errorf("other phone: %v", err)
 	}
-	if err := s.SetDevice(ctx, "tester", "other", "light.kitchen", ""); err != nil {
+	if err := s.SetDevice(ctx, "tester", "other", "light.kitchen", "", ""); err != nil {
 		t.Fatal(err)
 	}
-	if st, _ := s.State(ctx, "other"); st.On || st.Color != "#ff0000" || st.Brightness != 0 || len(st.Presets) != 5 {
+	if st, _ := s.State(ctx, "other"); st.On || st.Color != "#ff0000" || st.Brightness != 0 || len(st.Presets) != 3 {
 		t.Errorf("kitchen: %+v", st)
 	}
 }
 
 func TestPresets(t *testing.T) {
 	text := FormatPresets(DefaultPresets)
-	if text != "Bright = white 4000 100%\nWarm = white 2700 70%\nCozy = white 2200 30%\nParty = purple blue pink 60%\nChristmas = red green 50%\n" {
+	if text != "Bright = white 4000 100%\nRelax = white 2700 40%\nNightlight = white 2000 5%\n" {
 		t.Errorf("defaults: %q", text)
 	}
-	if ps, err := ParsePresets(text); err != nil || len(ps) != 5 || ps[3].Colors[1] != "#0033ff" {
+	if ps, err := ParsePresets(text); err != nil || len(ps) != 3 || ps[2].Brightness != 5 {
 		t.Errorf("round trip: %+v %v", ps, err)
 	}
 	if ps, err := ParsePresets("Odd = #A0b0C0 5%"); err != nil || FormatPresets(ps) != "Odd = #a0b0c0 5%\n" {
@@ -120,5 +120,34 @@ func TestPresets(t *testing.T) {
 		if _, err := ParsePresets(bad); err == nil {
 			t.Errorf("%q accepted", bad)
 		}
+	}
+}
+
+func TestAdaptive(t *testing.T) {
+	ctx := context.Background()
+	f, ts := lightstest.New(t)
+	s := newService(t)
+	if err := s.SetConnection(ctx, "admin", ts.URL, "good"); err != nil {
+		t.Fatal(err)
+	}
+	for _, invalid := range []string{"script.missing", "switch.garage", "light.kitchen"} {
+		if err := s.SetDevice(ctx, "admin", "a", "light.kitchen", "", invalid); err == nil {
+			t.Fatal("accepted", invalid)
+		}
+	}
+	if err := s.SetDevice(ctx, "admin", "a", "light.kitchen", "", "script.adapt"); err != nil {
+		t.Fatal(err)
+	}
+	if st, err := s.Do(ctx, "a", Command{Action: "adaptive"}); err != nil || !st.Adaptive {
+		t.Fatal(st, err)
+	}
+	if got := f.Took(); got != `/api/services/script/turn_on {"entity_id":"script.adapt"}` {
+		t.Fatal(got)
+	}
+	if err := s.SetDevice(ctx, "admin", "a", "light.kitchen", "", ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Do(ctx, "a", Command{Action: "adaptive"}); err == nil || f.Took() != "" {
+		t.Fatal("an unconfigured script was allowed")
 	}
 }

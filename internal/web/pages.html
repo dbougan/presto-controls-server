@@ -124,7 +124,7 @@ Approve only if this ID matches the one on the phone's screen.</p>
 <td><small>shown at the top of the phone's home page, for example the room; empty = no title</small></td></tr>
 </table><button>Save title</button></form></section>
 <section id="favorites"><h2>Favorite playlists</h2>
-<p>The tiles on the phone's Music screen. People can also add, remove, rename and sort them on the phone.</p>
+<p>The first three playlists appear on Home while music is stopped. People can also add, remove, rename and sort them on the phone.</p>
 {{$dev := .Data.Device.ID}}{{$max := .Data.MaxName}}{{$last := len .Data.Favorites}}{{with .Data.Favorites}}<ol class="favorites">{{range $i, $p := .}}<li><form method="post" action="/device/{{$dev}}/favorites">
 <input type="hidden" name="uri" value="{{.URI}}"><input name="name" value="{{.Name}}" required maxlength="{{$max}}" aria-label="Name">
 <button name="do" value="rename">Save name</button>
@@ -144,8 +144,13 @@ Approve only if this ID matches the one on the phone's screen.</p>
 {{$found := false}}{{range .Rooms}}<option value="{{.ID}}"{{if eq .ID $room}} selected{{$found = true}}{{end}}>{{.Name}}</option>{{end}}
 {{if and $room (not $found)}}<option value="{{$room}}" selected>{{$room}} (not found now)</option>{{end}}</select></td>
 <td><small>Hue rooms and zones that Home Assistant knows</small></td></tr>
+<tr><th><label for="adaptive">Adaptive</label></th><td>{{$script := .Script}}
+<select id="adaptive" name="adaptive"><option value="">Disabled</option>
+{{$known := false}}{{range .Scripts}}<option value="{{.ID}}"{{if eq .ID $script}} selected{{$known = true}}{{end}}>{{.Name}} ({{.ID}})</option>{{end}}
+{{if and $script (not $known)}}<option value="{{$script}}" selected>{{$script}} (missing)</option>{{end}}</select></td>
+<td><small>Choose a script that restores automatic lighting for this room only. Anyone at the phone can run it without arguments.</small></td></tr>
 <tr><th><label for="presets">Presets</label></th><td><textarea id="presets" name="presets" rows="7" cols="50">{{.Presets}}</textarea></td>
-<td><small>one a line, at most 8: <code>Name = white 2700 70%</code> (2000–6500) or <code>Name = red green 50%</code>. Several colors go to the lights in turn. Colors: {{.Colors}}, or #rrggbb. Empty = the defaults.</small></td></tr>
+<td><small>The first three appear on Home. One per line, at most 8. <code>Name = white 2700 70%</code> (2000–6500) or <code>Name = red green 50%</code>. Several colors go to the lights in turn. Colors: {{.Colors}}, or #rrggbb. Empty = the defaults.</small></td></tr>
 </table><button>Save lights</button></form>{{end}}
 {{if .Address}}<details><summary>Home Assistant: {{.Address}}</summary>{{else}}<p>First connect to Home Assistant. Its token stays on this server; the phone never gets it.</p>{{end}}
 <form method="post" action="/lights/connection" class="stack"><input type="hidden" name="device" value="{{$dev}}">

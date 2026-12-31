@@ -317,11 +317,11 @@ func (s *Server) deviceAction(w http.ResponseWriter, r *http.Request, who string
 			http.NotFound(w, r)
 			return
 		}
-		if err = s.Ops.Srv.Lights.SetDevice(ctx, who, id, r.PostFormValue("room"), r.PostFormValue("presets")); err != nil {
+		if err = s.Ops.Srv.Lights.SetDevice(ctx, who, id, r.PostFormValue("room"), r.PostFormValue("presets"), r.PostFormValue("adaptive")); err != nil {
 			s.settings(w, r, who, "", err.Error())
 			return
 		}
-		to, msg = to+"/settings#lights", "Lights saved. The phone uses them the next time its Lights screen asks."
+		to, msg = to+"/settings#lights", "Lights saved. The phone uses them on its next refresh."
 	case "music-signout":
 		msg, err = s.Ops.MusicSignOut(ctx, who, id)
 	case "rename":

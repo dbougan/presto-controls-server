@@ -109,6 +109,7 @@ func (s *Service) SetConnection(ctx context.Context, who, address, token string)
 
 // Device is what a phone's lights are set to.
 type Device struct {
+	Script  string   `json:"script,omitempty"` // chosen by an admin, never by a phone
 	Room    string   `json:"room"` // Home Assistant entity, e.g. light.living_room
 	Presets []Preset `json:"presets,omitempty"`
 }
@@ -126,7 +127,8 @@ func (s *Service) DeviceSettings(ctx context.Context, id string) (Device, error)
 			return d, err
 		}
 	}
-	if len(d.Presets) == 0 {
+	// The previous admin form saved a copy even when the defaults were untouched.
+	if len(d.Presets) == 0 || FormatPresets(d.Presets) == "Bright = white 4000 100%\nWarm = white 2700 70%\nCozy = white 2200 30%\nParty = purple blue pink 60%\nChristmas = red green 50%\n" {
 		d.Presets = DefaultPresets
 	}
 	return d, nil
@@ -134,21 +136,26 @@ func (s *Service) DeviceSettings(ctx context.Context, id string) (Device, error)
 
 // SetDevice stores a phone's room and presets (form text, see ParsePresets).
 // The room must be one Home Assistant offers.
-func (s *Service) SetDevice(ctx context.Context, who, id, room, presetText string) error {
+func (s *Service) SetDevice(ctx context.Context, who, id, room, presetText, script string) error {
 	ps, err := ParsePresets(presetText)
 	if err != nil {
 		return err
 	}
 	if room != "" {
-		rooms, err := s.Rooms(ctx)
+		rooms, scripts, err := s.Choices(ctx)
 		if err != nil {
 			return err
 		}
 		if !slices.ContainsFunc(rooms, func(r Room) bool { return r.ID == room }) {
 			return fmt.Errorf("Home Assistant has no room %q", room)
 		}
+		if script != "" && !slices.ContainsFunc(scripts, func(r Room) bool { return r.ID == script }) {
+			return errors.New("choose an existing Home Assistant script for Adaptive")
+		}
+	} else {
+		script = ""
 	}
-	b, _ := json.Marshal(Device{Room: room, Presets: ps})
+	b, _ := json.Marshal(Device{Room: room, Presets: ps, Script: script})
 	if err := s.Store.SetKV(ctx, keyDevice+id, string(b)); err != nil {
 		return err
 	}
@@ -235,24 +242,27 @@ func (s *Service) states(ctx context.Context, c connection) ([]entity, error) {
 // Room is a group of lights a phone can be given.
 type Room struct{ ID, Name string }
 
-// Rooms lists the light groups Home Assistant knows, by name.
-func (s *Service) Rooms(ctx context.Context) ([]Room, error) {
+// Choices lists the administrator's options in one request.
+func (s *Service) Choices(ctx context.Context) (rooms, scripts []Room, err error) {
 	c, err := s.connection(ctx)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	es, err := s.states(ctx, c)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	var out []Room
 	for _, e := range es {
 		if e.isRoom() {
-			out = append(out, Room{e.ID, e.name()})
+			rooms = append(rooms, Room{e.ID, e.name()})
+		} else if strings.HasPrefix(e.ID, "script.") {
+			scripts = append(scripts, Room{e.ID, e.name()})
 		}
 	}
-	slices.SortFunc(out, func(a, b Room) int { return strings.Compare(a.Name, b.Name) })
-	return out, nil
+	byName := func(a, b Room) int { return strings.Compare(a.Name, b.Name) }
+	slices.SortFunc(rooms, byName)
+	slices.SortFunc(scripts, byName)
+	return rooms, scripts, nil
 }
 
 // members returns the room's own lights, for presets with several colors.
@@ -276,6 +286,9 @@ func members(room entity, all []entity) []string {
 
 // State is what the phone's Lights screen shows (GET /v1/device/lights).
 type State struct {
+	Adaptive   bool     `json:"adaptive,omitempty"`
+	RoomID     string   `json:"room_id,omitempty"`
+	script     string
 	Available  bool     `json:"available"` // false: "Lights unavailable"
 	Room       string   `json:"room,omitempty"`
 	On         bool     `json:"on"`
@@ -333,6 +346,7 @@ func (s *Service) setup(ctx context.Context, device string) (State, string, conn
 		return st, "", connection{}, err
 	}
 	st.Presets = d.Presets
+	st.RoomID, st.Adaptive, st.script = d.Room, d.Script != "", d.Script
 	c, err := s.connection(ctx)
 	if err != nil {
 		return st, "", c, err
@@ -354,6 +368,11 @@ func (s *Service) Do(ctx context.Context, device string, cmd Command) (State, er
 		return s.ha(ctx, c, "POST", "/api/services/light/turn_on", data, nil)
 	}
 	switch cmd.Action {
+	case "adaptive":
+		if !st.Adaptive {
+			return st, errors.New("no Adaptive script for this room")
+		}
+		err = s.ha(ctx, c, "POST", "/api/services/script/turn_on", map[string]any{"entity_id": st.script}, nil)
 	case "on":
 		err = turnOn(room, map[string]any{})
 	case "off":

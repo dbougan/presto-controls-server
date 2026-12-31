@@ -32,10 +32,8 @@ var Swatches = []struct{ Name, Hex string }{
 
 // DefaultPresets are used until presets are set for the phone.
 var DefaultPresets = mustParse(`Bright = white 4000 100%
-Warm = white 2700 70%
-Cozy = white 2200 30%
-Party = purple blue pink 60%
-Christmas = red green 50%`)
+Relax = white 2700 40%
+Nightlight = white 2000 5%`)
 
 func mustParse(s string) []Preset {
 	ps, err := ParsePresets(s)
