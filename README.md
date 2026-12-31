@@ -1,0 +1,84 @@
+# presto-controls-server
+
+The server for phones with the lights and music screens
+(`presto-os` with `presto-controls`). It has its own admin page.
+
+- **Phones join** by asking; an admin compares the ID on the phone's screen
+  and approves. The phone then has its own certificate, renewed by itself.
+- **Status** every 30 s over one lasting connection, with alerts by email or
+  webhook (offline, on battery, hot, crashes, certificate ending).
+- **Settings**: home page title.
+- **Favorites**: the playlists on a phone's Music screen, up to 30. People change
+  them on the phone, admins on the page; every change is in the change log.
+- **Lights** through Home Assistant. Its token stays here; a phone can only
+  control the one room set for it.
+- **Spotify sign-in** happens in the admin's browser. The result goes
+  straight to the phone and isn't stored here.
+- **System updates**: upload an OTA zip, then choose the phone. The phone
+  checks the signature itself.
+
+| Folder | What |
+|---|---|
+| `cmd/presto-controls-server` | start-up, configuration, admin commands |
+| `internal/api`, `internal/hub` | what the phones talk to |
+| `internal/web`, `internal/ops` | the admin page and what its buttons do |
+| `internal/lights` | Home Assistant, rooms and presets |
+| `internal/favorites` | the list of playlists and its changes |
+| `internal/alerts` | when to warn, and how |
+| `internal/store` | SQLite |
+| `deploy` | systemd unit, example configuration, install script |
+
+It uses `presto-shared` from the folder next to it.
+
+## Test server
+
+For development phones only, at <https://127.0.0.1:8443> on the build PC:
+
+```bash
+scripts/test-server.sh run              # start; log in presto-dev/controls/server.log
+scripts/test-server.sh admin-add NAME   # a login for the admin page
+scripts/test-server.sh requests         # other admin commands: help
+../aosp/vendor/presto-os/scripts/dev-server.sh SERIAL   # connect the phone, after every restart
+```
+
+It uses the development certificates in `presto-dev/pki`, which
+only development builds trust.
+
+## Spotify
+
+Every installation needs a Spotify app of its own, made in Spotify's developer
+dashboard, with the Web API and the Web Playback SDK. In the app, add the
+redirect address `https://SERVER/music/callback`, with the server's address as
+it is in the admin's browser (test server: `https://127.0.0.1:8443/music/callback`).
+Put the app's client ID in `presto-site/site.conf`: `deploy/deploy.sh` adds it to a
+configuration that has none. Or set `spotify_client_id` in the configuration
+yourself and restart the server. The client secret isn't used. Without an ID the server runs, but
+no phone can sign in to Spotify.
+
+The Spotify part is for personal, non-commercial use only: Spotify's
+[developer terms](https://developer.spotify.com/terms) and
+[policy](https://developer.spotify.com/policy) apply to your app.
+
+"Sign out of Spotify" on a phone's page stops the music and removes the sign-in from
+the phone, which must be online. The server holds no copy of it.
+
+## Install
+
+In a container with a user `presto-controls` and `/srv/presto-controls/{bin,data,pki}`:
+certificates from `presto-pki` (in `presto-shared`) in `pki`, the
+example configuration as `data/config.json`, then:
+
+```bash
+CT=<number> deploy/deploy.sh --unit
+```
+
+That script is for a container on a Proxmox host (`PVE=NAME`, default `pve`).
+Anywhere else, `scripts/build.sh` makes `out/presto-controls-server`; install it
+and `deploy/presto-controls-server.service` by hand.
+
+`pki/enroll-ca.key` decides who counts as an approved phone. The root key
+never goes on the server.
+
+## License
+
+Released into the public domain under the Unlicense: see `LICENSE`.

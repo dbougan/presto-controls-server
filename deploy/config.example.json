@@ -1,0 +1,12 @@
+{
+  "listen": ":443",
+  "server_cert": "/srv/presto-controls/pki/server.crt",
+  "server_key": "/srv/presto-controls/pki/server.key",
+  "enroll_ca_cert": "/srv/presto-controls/pki/enroll-ca.crt",
+  "enroll_ca_key": "/srv/presto-controls/pki/enroll-ca.key",
+  "database": "/srv/presto-controls/data/controls.db",
+  "updates_dir": "/srv/presto-controls/data/updates",
+  "floor_gb": 20,
+  "admin_socket": "/run/presto-controls/admin.sock",
+  "log_level": "info"
+}
