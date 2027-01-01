@@ -47,7 +47,7 @@ func newSite(t *testing.T) *site {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { st.Close() })
-	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	log := slog.New(slog.NewTextHandler(t.Output(), &slog.HandlerOptions{Level: slog.LevelError}))
 	srv := &api.Server{Store: st, Hub: hub.New(st, log), UpdatesDir: filepath.Join(dir, "updates"), Log: log}
 	web := &Server{Ops: ops.Ops{Srv: srv}, Log: log, SpotifyClientID: "testapp"}
 	ts := httptest.NewTLSServer(web.Handler())
@@ -110,7 +110,9 @@ func (s *site) login() string {
 
 func TestNeedsLogin(t *testing.T) {
 	s := newSite(t)
-	for _, p := range []string{"/", "/log", "/account", "/device/" + devID} {
+	for _, p := range []string{"/", "/log", "/account", "/account/password", "/server", "/lights/connection", "/enroll", "/enroll/x", "/enroll/x/reject",
+		"/updates", "/updates/upload", "/updates/x/install", "/device/" + devID, "/device/" + devID + "/settings?tab=lights", "/device/" + devID + "/offline",
+		"/device/" + devID + "/playlist", "/device/" + devID + "/revoke", "/device/" + devID + "/music-signout"} {
 		if _, path, body := s.get(p); path != "/login" || strings.Contains(body, "phone") {
 			t.Errorf("%s without a login landed on %s", p, path)
 		}
@@ -146,7 +148,7 @@ func TestPagesAndActions(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, _, body := s.get("/")
-	for _, want := range []string{"hall &lt;b&gt;phone", "sample alert", "offline", "79%"} {
+	for _, want := range []string{"hall &lt;b&gt;phone", "Sample alert", "Critical", "Waiting for first report", "79%"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("home lacks %q", want)
 		}
@@ -171,10 +173,10 @@ func TestPagesAndActions(t *testing.T) {
 	}
 
 	// Every action ends on a page that can be reloaded.
-	if _, path, body := s.post(dev+"/rename", "name", "Hall"); path != dev+"/settings" || !strings.Contains(body, `class="notice"`) {
+	if _, path, body := s.post(dev+"/rename", "name", "Hall"); path != dev+"/settings" || !strings.Contains(body, `class="note success"`) {
 		t.Errorf("after renaming: %s", path)
 	}
-	if _, _, body := s.get(dev + "/settings"); strings.Contains(body, `class="notice"`) || !strings.Contains(body, `value="Hall"`) {
+	if _, _, body := s.get(dev + "/settings"); strings.Contains(body, `class="note success"`) || !strings.Contains(body, `value="Hall"`) {
 		t.Error("the notice stays, or the name is missing")
 	}
 	for p, want := range map[string]string{dev + "/settings": dev + "/settings", dev + "/rename": dev,
@@ -189,7 +191,7 @@ func TestPagesAndActions(t *testing.T) {
 	if _, _, body := s.get(dev); !strings.Contains(body, "restarted itself: 6 crashes in 10 minutes") || !strings.Contains(body, "at &lt;x&gt;") {
 		t.Error("the crash report isn't shown")
 	}
-	if _, _, body := s.get("/log"); !strings.Contains(body, "rename") || !strings.Contains(body, "tester") {
+	if _, _, body := s.get("/log"); !strings.Contains(body, "Renamed to Hall") || !strings.Contains(body, "tester") {
 		t.Error("change log is incomplete")
 	}
 	s.post(dev + "/revoke")
@@ -317,13 +319,14 @@ func TestLightsSettings(t *testing.T) {
 	fake, ha := lightstest.New(t)
 	s.login()
 	set := "/device/" + devID + "/settings"
-	if _, _, body := s.get(set); !strings.Contains(body, "First connect to Home Assistant") {
+	if _, _, body := s.get(set + "?tab=lights"); !strings.Contains(body, "First connect to Home Assistant") {
 		t.Fatal("no connection form")
 	}
-	if _, _, body := s.get("/device/" + devID); !strings.Contains(body, "Not set up") {
+	if _, _, body := s.get("/device/" + devID); !strings.Contains(body, "Choose a room") {
 		t.Error("overview doesn't say lights aren't set up")
 	}
-	if _, path, body := s.post("/lights/connection", "device", devID, "address", ha.URL, "token", "bad"); path != set || !strings.Contains(body, "refused the token") {
+	if _, path, body := s.post("/lights/connection", "device", devID, "address", ha.URL, "token", "bad"); path != "/lights/connection" || !strings.Contains(body, "refused the token") ||
+		!strings.Contains(body, ha.URL) || strings.Contains(body, `"bad"`) {
 		t.Errorf("bad token: %s", path)
 	}
 	if _, _, body := s.post("/lights/connection", "device", devID, "address", ha.URL, "token", "good"); !strings.Contains(body, "Connected") ||
@@ -338,7 +341,7 @@ func TestLightsSettings(t *testing.T) {
 		!strings.Contains(body, "Lights saved") || !strings.Contains(body, `value="light.living_room" selected`) || !strings.Contains(body, `value="script.adapt" selected`) || !strings.Contains(body, "Relax = white 2700 40%") {
 		t.Errorf("saving: at %s", path)
 	}
-	if _, _, body := s.get("/device/" + devID); !strings.Contains(body, "Living room: on, 70%, white 2700 K") {
+	if _, _, body := s.get("/device/" + devID); !strings.Contains(body, "Living room · On at 70% · 2700 K") {
 		t.Error("overview doesn't show the lights")
 	}
 	if fake.Took() != "" {

@@ -30,6 +30,25 @@ The server for phones with the lights and music screens
 
 It uses `presto-shared` from the folder next to it.
 
+## Admin page
+
+Devices, Updates, Activity and Server are the main pages. Every phone has an
+overview and `/device/ID/settings`, with `?tab=lights` and `?tab=music` for the
+other tabs; old links to `#lights` and `#favorites` still work. The phone shown
+beside the settings is a sample: it changes while you edit, and controls nothing.
+
+All of it is in the program: templates in `internal/web/pages`, one stylesheet,
+small scripts, the [Inter](internal/web/fonts/OFL.txt) font and
+[Lucide](internal/web/icons/LICENSE.txt) icons. Nothing is loaded from elsewhere, and the pages
+allow no inline styles or scripts. Without JavaScript everything but the
+Spotify sign-in works; light presets are then edited as text.
+
+To look at the pages with made-up phones, and nothing real behind them:
+
+```bash
+scripts/fixture-server.sh               # https://127.0.0.1:9443, Derek / fixture password
+```
+
 ## Test server
 
 For development phones only, at <https://127.0.0.1:8443> on the build PC:
@@ -59,7 +78,7 @@ The Spotify part is for personal, non-commercial use only: Spotify's
 [developer terms](https://developer.spotify.com/terms) and
 [policy](https://developer.spotify.com/policy) apply to your app.
 
-"Sign out of Spotify" on a phone's page stops the music and removes the sign-in from
+"Sign out of Spotify", on a phone's Music tab under Manage, stops the music and removes the sign-in from
 the phone, which must be online. The server holds no copy of it.
 
 ## Install
@@ -87,7 +106,7 @@ Nightlight (2000 K, 5%) and Party (magenta, orange, teal and purple, 70%).
 They apply to every phone without a list of its own. An exact copy of the
 former five defaults (Bright, Warm, Cozy, Party, Christmas) counts as none.
 
-Under the phone's Settings → Lights, select an optional Home Assistant script
+On the phone's Lights tab, select an optional Home Assistant script
 for Adaptive. It runs via script.turn_on without arguments. Choose a script
 that restores automatic control for just that room. The phone can ask for
 Adaptive but cannot provide a script ID. Last used is remembered by the phone.
@@ -100,4 +119,5 @@ available when subscriptions fail. Upgrade the server before the controls app.
 
 ## License
 
-Released into the public domain under the Unlicense: see `LICENSE`.
+Released into the public domain under the Unlicense: see `LICENSE`. The font
+(SIL Open Font License) and the icons (ISC) keep their own licenses, in their folders.

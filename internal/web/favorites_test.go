@@ -24,12 +24,12 @@ func TestFavoritesPage(t *testing.T) {
 		return strings.Join(b, ",")
 	}
 	const one, two = "ExamplePlaylist0000001", "ExamplePlaylist0000002"
-	if _, _, body := s.get(at + "/settings"); !strings.Contains(body, "None yet") {
+	if _, _, body := s.get(at + "/settings?tab=music"); !strings.Contains(body, "No favorites yet") {
 		t.Error("an empty list isn't explained")
 	}
 	s.post(at+"/settings", "home_title", "Hall")
 	if _, path, body := s.post(at+"/favorites", "do", "add", "name", " Rock <&> Pop ", "link", "https://open.spotify.com/playlist/"+one+"?si=x"); path != at+"/settings" ||
-		!strings.Contains(body, `class="notice"`) || !strings.Contains(body, `value="Rock &lt;&amp;&gt; Pop"`) || !strings.Contains(body, `href="https://open.spotify.com/playlist/`+one+`"`) {
+		!strings.Contains(body, `role="status">On Home · Saved.`) || !strings.Contains(body, `<strong>Rock &lt;&amp;&gt; Pop</strong>`) {
 		t.Errorf("after adding, at %s:\n%s", path, body)
 	}
 	s.post(at+"/favorites", "do", "add", "name", "Kids", "link", "spotify:playlist:"+two)
@@ -58,7 +58,7 @@ func TestFavoritesPage(t *testing.T) {
 	for i := range favorites.Max - 1 {
 		s.post(at+"/favorites", "do", "add", "name", "x", "link", fmt.Sprintf("spotify:playlist:AnotherPlaylist%07d", i))
 	}
-	if _, _, body := s.get(at + "/settings"); !strings.Contains(body, "The list is full") || strings.Contains(body, `value="add"`) {
+	if _, _, body := s.get(at + "/settings?tab=music"); !strings.Contains(body, "The list is full") || strings.Contains(body, `id="add-playlist"`) {
 		t.Error("a full list still offers to add one")
 	}
 	if code, path, _ := s.get(at + "/favorites"); code != 200 || path != at {

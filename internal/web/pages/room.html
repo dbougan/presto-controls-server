@@ -1,0 +1,141 @@
+{{define "room-top"}}{{$d := .Device}}{{$to := print "/device/" $d.ID}}
+<a class="crumb" href="/">{{icon "arrow-left"}}Devices</a>
+<div class="lead"><div class="deviceName"><div class="miniArt">{{art $d.Scene}}</div><div><h1>{{$d.Name}}</h1>{{template "status" $d}}</div></div></div>
+<nav class="tabs" aria-label="{{$d.Name}}">
+{{template "tab" dict "To" $to "Name" "Overview" "Icon" "layout-dashboard" "Here" (eq .Tab "overview")}}
+{{template "tab" dict "To" (print $to "/settings?tab=lights") "Name" "Lights" "Icon" "lightbulb" "Here" (eq .Tab "lights")}}
+{{template "tab" dict "To" (print $to "/settings?tab=music") "Name" "Music" "Icon" "music-2" "Here" (eq .Tab "music")}}
+{{template "tab" dict "To" (print $to "/settings") "Name" "Settings" "Icon" "settings-2" "Here" (eq .Tab "settings")}}
+</nav>
+{{if and (not $d.Online) $d.LastSeen}}<div class="note">{{icon "wifi-off"}}<div class="grow"><strong>Phone offline.</strong> You’re seeing the last report.</div><a id="troubleshoot" href="{{$to}}/offline">Troubleshoot{{icon "chevron-right"}}</a></div>{{end}}
+{{end}}
+{{define "tab"}}<a href="{{.To}}"{{if .Here}} class="current" aria-current="page"{{end}}>{{icon .Icon}}{{.Name}}</a>{{end}}
+
+{{define "overview"}}{{template "top" .}}{{template "room-top" .Data}}{{$d := .Data.Device}}{{$to := print "/device/" $d.ID}}
+{{range .Data.Notes}}{{template "note" .}}{{end}}
+<div class="two"><div class="stack">
+<section class="panel"><h2>Room controls</h2>
+<a class="item" href="{{$to}}/settings?tab=lights"><span class="tileicon warm">{{icon "lightbulb"}}</span><div class="grow"><h3>Lights</h3><p>{{with .Data.Lights}}{{if .Error}}<span class="danger">Unavailable</span>: {{.Error}}{{else if .Set}}{{.Text}}{{else}}Choose a room{{end}}{{else}}Not available on this server{{end}}</p></div>{{icon "chevron-right"}}</a>
+<a class="item" href="{{$to}}/settings?tab=music"><span class="tileicon{{with $d.Music}}{{if .SignedIn}} positive{{end}}{{end}}">{{icon "music-2"}}</span><div class="grow"><h3>Music</h3><p>{{with $d.Music}}{{if .Soon}}<span class="warn">Sign in to Spotify again before {{date .Until}}</span>{{else if .SignedIn}}Spotify connected{{else}}Sign in to Spotify{{end}}{{else}}No report about Spotify yet{{end}} · {{plural .Data.Favorites "favorite" "favorites"}}</p></div>{{icon "chevron-right"}}</a>
+{{template "row" dict "To" (print $to "/settings") "Icon" "settings-2" "Name" "Device settings" "Text" "Home title, phone name and access" "Color" "" "ID" ""}}
+</section>
+<section class="panel events"><h2>Recent events</h2>{{range .Data.Recent}}{{template "event" .}}{{else}}<p class="hint">None yet.</p>{{end}}
+{{with .Data.Older}}<details><summary>{{plural (len .) "earlier event" "earlier events"}}{{icon "chevron-down"}}</summary><div class="more">{{range .}}{{template "event" .}}{{end}}</div></details>{{end}}</section>
+</div><div class="stack"><section class="panel"><h2>{{if $d.Online}}Phone health{{else}}Last reported{{end}}</h2>
+{{with $d.Status}}{{template "metric" dict "Name" "Battery" "Value" $d.Power "Class" ""}}
+{{template "metric" dict "Name" "Temperature" "Value" (printf "%.0f °C · %s" .Power.TempC (upper (heat .Thermal.Status))) "Class" (and (ge .Thermal.Status 2) "danger")}}
+{{if .Storage.TotalBytes}}{{template "metric" dict "Name" "Free space" "Value" (gbOf .Storage.FreeBytes .Storage.TotalBytes) "Class" ""}}{{end}}
+{{template "metric" dict "Name" "Crashes in 24h" "Value" .Crashes24h "Class" (and .Crashes24h "danger")}}{{else}}{{template "metric" dict "Name" "Status" "Value" "Waiting for first report" "Class" ""}}{{end}}
+{{template "metric" dict "Name" "System" "Value" (or $d.Version "Not known yet") "Class" ""}}
+{{if $d.News}}<div class="metric"><span class="sub">Latest update</span><strong>{{template "update" $d.Status}}</strong></div>{{end}}
+{{template "metric" dict "Name" "Certificate expires" "Value" (date $d.NotAfter) "Class" ""}}
+<a class="action space" href="/updates">{{icon "download"}}View updates</a></section></div></div>
+{{template "bottom"}}{{end}}
+
+{{define "event"}}<div class="item"><time class="time" datetime="{{.TS.Format "2006-01-02T15:04:05Z07:00"}}" title="{{when .TS}}">{{clock .TS}}</time><div class="grow">{{.Text}}{{with .Raw}}<details><summary>Details{{icon "chevron-down"}}</summary><div class="focus"><code>{{.}}</code></div></details>{{end}}</div></div>{{end}}
+
+{{define "preview"}}{{$p := .}}<div class="previewWrap"><div class="preview" role="img" aria-label="Sample of the phone’s home screen with this title, these presets and these playlists">
+<div class="room"><span id="preview-title">{{.Title}}</span>{{icon "settings"}}</div>
+<div id="preview-dark"{{if .Room}} hidden{{end}} class="row">{{icon "lightbulb"}}Lights not configured</div>
+<div id="preview-lights"{{if not .Room}} hidden{{end}}>
+<div class="row between"><div class="row ptitle"><span class="amber">{{icon "lightbulb"}}</span>Lights{{icon "chevron-right"}}</div><span class="pill amber">{{icon "power"}}On</span></div>
+<div class="row between space"><small>Brightness</small><strong class="amber" id="preview-percent">{{.Brightness}}%</strong></div>
+<div class="rail amber"><svg id="preview-rail" aria-hidden="true"><rect width="{{.Brightness}}%" height="7" rx="3.5"/><circle cx="{{.Brightness}}%" cy="3.5" r="8.5"/></svg></div>
+<div class="tiles" id="preview-tiles">{{range $i, $q := .Presets}}<div{{if eq $i $p.Chosen}} class="chosen"{{end}}>{{icon (presetIcon $q)}}<span>{{$q.Name}}</span></div>{{end}}</div></div>
+<hr>
+<div class="row between"><div class="row ptitle">{{icon "music-2"}}Music{{icon "chevron-right"}}</div><span class="pill">{{icon "grid-2x2"}} Browse</span></div>
+<div class="pp">{{if not .SignedIn}}<span class="wide">Sign in to Spotify</span>{{else}}{{range .Playlists}}<div><span class="album {{cover .URI}}">{{icon "play"}}</span>{{.Name}}</div>{{else}}<span class="wide">Search Spotify</span>{{end}}{{end}}</div>
+<div class="row between"><small class="row">{{icon "speaker"}}Room speaker</small><small>32%</small></div>
+<div class="rail thin"><svg aria-hidden="true"><rect width="32%" height="5" rx="2.5"/><circle cx="32%" cy="3.5" r="8.5"/></svg></div>
+</div><div class="previewLabel">Home screen preview · Sample state</div></div>{{end}}
+
+{{define "lights"}}{{template "top" .}}{{template "room-top" .Data}}{{$d := .Data.Device}}{{$to := print "/device/" $d.ID}}
+<div class="two" id="room">{{with .Data.Lights}}{{if .Address}}{{$l := .}}
+<form class="stack" id="lights" method="post" action="{{$to}}/lights"{{if .Typed}} data-typed{{end}}{{if .Broken}} data-broken{{end}} data-words="{{.Words}}" data-max="8">
+<section class="panel" id="setup"><div class="stack"><h2>Lighting setup</h2>
+{{with .RoomsError}}<div role="alert" class="danger">Home Assistant can’t list its rooms now: {{.}}. What is set below stays. <a class="text" href="/lights/connection?device={{$d.ID}}">Check the connection</a></div>{{end}}
+<div class="pair"><label class="field">Home Assistant room<select id="room-choice" name="room"><option value="">Unassigned</option>
+{{$room := .Room}}{{$found := false}}{{range .Rooms}}<option value="{{.ID}}"{{if eq .ID $room}} selected{{$found = true}}{{end}}>{{.Name}}{{if $l.Duplicate $l.Rooms .Name}} ({{.ID}}){{end}}</option>{{end}}
+{{if and $room (not $found)}}<option value="{{$room}}" selected>{{$room}} (not found now)</option>{{end}}</select></label>
+<label class="field">Adaptive script<select id="script-choice" name="adaptive"><option value="">Disabled</option>
+{{$script := .Script}}{{$found = false}}{{range .Scripts}}<option value="{{.ID}}"{{if eq .ID $script}} selected{{$found = true}}{{end}}>{{.Name}}{{if $l.Duplicate $l.Scripts .Name}} ({{.ID}}){{end}}</option>{{end}}
+{{if and $script (not $found)}}<option value="{{$script}}" selected>{{$script}} (not found now)</option>{{end}}</select></label></div>
+<small id="script-hint" role="status">Adaptive runs this script when someone taps it on the phone. Choose one that controls only this room.</small></div></section>
+<section class="panel"><div class="mainhead"><h2>Light presets</h2><button type="button" class="action js list" id="add-preset">{{icon "plus"}}Add preset</button></div>
+<p class="hint list">The first three appear on Home.<span class="js"> Tap a preset to edit it.</span></p>
+<div class="presets"><ol id="presets" class="list">{{range $i, $p := .Presets}}{{template "preset" .}}{{end}}</ol>
+<div id="editor" class="focus space" role="group" aria-labelledby="editor-title" hidden><div class="stack">
+<div class="row between"><h3 id="editor-title">Edit preset</h3><button type="button" class="listButton" data-do="cancel" aria-label="Close editor">{{icon "x"}}</button></div>
+<label class="field">Preset name<input id="p-name" maxlength="20" autocomplete="off"></label>
+<div class="field"><div class="row between"><label for="p-bright">Brightness</label><span class="exactly"><input class="exact" id="p-bright-n" type="number" min="1" max="100" aria-label="Brightness in percent">%</span></div><input type="range" id="p-bright" min="1" max="100"></div>
+<label class="field">Light type<select id="p-kind"><option value="white">White</option><option value="color">Color</option></select></label>
+<div class="field" id="p-white"><div class="row between"><label for="p-kelvin">Warmth</label><span class="exactly"><input class="exact" id="p-kelvin-n" type="number" min="2000" max="6500" aria-label="Warmth in kelvin">&nbsp;K</span></div><input type="range" id="p-kelvin" min="2000" max="6500" step="50"><small>Warm at 2000 K, cool at 6500 K</small></div>
+<label class="field" id="p-color">Bulb colors<input id="p-colors" maxlength="60" autocomplete="off" spellcheck="false"><small>One to six, separated by spaces. The lights take them in turn. Use {{.Words}}, or #rrggbb.</small></label>
+<div role="alert" id="editor-problem" class="danger" hidden></div>
+<div class="savebar"><button type="button" class="ghost danger" data-do="remove">{{icon "trash-2"}}Remove</button><button type="button" class="ghost" data-do="cancel">Cancel</button><button type="button" class="action solid" data-do="done">{{icon "check"}}Done</button></div>
+</div></div>
+<label class="field space" id="as-text">Presets as text<textarea name="presets" rows="8" spellcheck="false">{{.Text}}</textarea><small>One per line, at most 8: <code>Name = white 2700 70%</code> or <code>Name = red green 50%</code>. Leave it empty for the defaults. Colors: {{.Words}}, or #rrggbb.</small></label></div>
+<div class="split savebar list">{{template "problem" $}}<button type="button" class="ghost js" id="to-text">Edit as text</button><a class="ghost" id="discard" href="{{$to}}/settings?tab=lights">Discard</a><button class="action solid">{{icon "check"}}Save lights</button></div></section>
+<template id="preset-row">{{template "preset"}}</template>
+<template id="preset-icons">{{range $n := presetIcons}}<span data-icon="{{$n}}">{{icon $n}}</span>{{end}}</template>
+<template id="leaving"><div class="formbox"><button type="button" class="crumb" data-stay>{{icon "arrow-left"}}Back</button><section class="panel"><div class="stack"><div><h1 tabindex="-1">Discard unsaved lights?</h1><p class="hint">Your changes to this room and its presets have not been saved.</p></div><div class="savebar"><button type="button" class="action" data-stay>Keep editing</button><button type="button" class="action danger" data-leave>Discard changes</button></div></div></section></div></template>
+</form>
+{{else}}<section class="panel"><div class="stack"><h2>Lighting setup</h2><p>First connect to Home Assistant. Its token stays on this server; the phone never gets it.</p><div><a class="action solid" href="/lights/connection?device={{$d.ID}}">{{icon "house"}}Connect Home Assistant</a></div></div></section>{{end}}
+{{else}}<section class="panel"><h2>Lighting setup</h2><p class="hint">This server has no lights.</p></section>{{end}}
+{{template "preview" .Data.Preview}}</div>
+<script src="/lights.js"></script>
+{{template "bottom"}}{{end}}
+
+{{define "preset"}}<li class="item"{{if .}} data-name="{{.Name}}" data-brightness="{{.Brightness}}" data-kelvin="{{.Kelvin}}" data-colors="{{colorWords .}}"{{end}}><button type="button" class="grow" data-do="edit"><span class="tileicon">{{if .}}{{icon (presetIcon .)}}{{end}}</span><span><strong>{{if .}}{{.Name}}{{end}}</strong><small>{{if .}}{{presetText .}}{{end}}</small></span></button>
+<button type="button" class="listButton js" data-do="up" aria-label="Move{{if .}} {{.Name}}{{end}} up">{{icon "arrow-up"}}</button><button type="button" class="listButton js" data-do="down" aria-label="Move{{if .}} {{.Name}}{{end}} down">{{icon "arrow-down"}}</button><button type="button" class="listButton js" data-do="edit" aria-label="Edit{{if .}} {{.Name}}{{end}}">{{icon "pencil"}}</button></li>{{end}}
+
+{{define "music"}}{{template "top" .}}{{template "room-top" .Data}}{{$d := .Data.Device}}{{$to := print "/device/" $d.ID}}{{$m := $d.Music}}{{$f := .Data.Flash}}
+<div class="two" id="room"><div class="stack">
+<section class="panel"><div class="row between wrap"><div class="row"><span class="tileicon{{with $m}}{{if .SignedIn}} positive{{end}}{{end}}">{{icon "music-2"}}</span><div class="grow"><h3>Spotify</h3><p>{{with $m}}{{if .SignedIn}}<span{{if .Soon}} class="warn"{{end}}>Signed in until {{date .Until}}{{if .Soon}}. Sign in again before then, or the music stops{{end}}</span>{{else if .Stored}}<span class="warn">The sign-in has ended: no music</span>{{else}}Not signed in: Premium account required{{end}}{{else}}The phone hasn’t said anything about music yet{{end}}</p></div></div><a class="action" id="spotify" href="{{$to}}/music">{{if and $m $m.Stored}}Manage{{else}}Sign in{{end}}</a></div></section>
+<section class="panel" id="favorites"><div class="mainhead"><h2>Favorite playlists</h2>{{if .Data.Full}}<button class="action solid" disabled>{{icon "plus"}}Add playlist</button>{{else}}<a class="action solid" id="add-playlist" href="{{$to}}/playlist">{{icon "plus"}}Add playlist</a>{{end}}</div>
+<p class="hint">The first three play directly from Home. Changes save as you go.{{if .Data.Full}} The list is full. Remove one to add another.{{end}}</p>
+{{$last := len .Data.Favorites}}{{with .Data.Favorites}}<ol>{{range $i, $p := .}}{{$n := playlistID .}}<li class="item favorite" id="pl-{{$n}}"><span class="chip{{if lt $i 3}} pinned{{end}}">{{add $i 1}}</span><span class="album {{cover .URI}}">{{icon "music-2"}}</span><div class="grow"><strong>{{.Name}}</strong>{{if or (lt $i 3) (eq $n $f.At)}}<small{{if eq $n $f.At}} role="status"{{end}}>{{if lt $i 3}}On Home{{end}}{{if eq $n $f.At}}{{if lt $i 3}} · {{end}}{{$f.Notice}}{{end}}</small>{{end}}</div>
+<form method="post" action="{{$to}}/favorites"><input type="hidden" name="uri" value="{{.URI}}"><button class="listButton" id="up-{{$n}}" name="do" value="up" aria-label="Move {{.Name}} up"{{if eq $i 0}} disabled{{end}}>{{icon "arrow-up"}}</button><button class="listButton" id="down-{{$n}}" name="do" value="down" aria-label="Move {{.Name}} down"{{if eq (add $i 1) $last}} disabled{{end}}>{{icon "arrow-down"}}</button><a class="listButton" id="edit-{{$n}}" href="{{$to}}/playlist?uri={{.URI}}" aria-label="Edit {{.Name}}">{{icon "pencil"}}</a></form></li>{{end}}</ol>{{else}}<p class="space">No favorites yet. The phone offers Spotify search.</p>{{end}}</section>
+<section class="panel"><h3>Last playback</h3>{{with $m}}{{with .Last}}<p class="hint">{{.Text}}</p>{{else}}<p class="hint">No playback reported yet.</p>{{end}}{{with .Failure}}<p class="hint">Last problem: {{.Text}}</p>{{end}}{{else}}<p class="hint">Waiting for the phone’s first report about music.</p>{{end}}</section>
+</div>{{template "preview" .Data.Preview}}</div>
+{{template "bottom"}}{{end}}
+
+{{define "settings"}}{{template "top" .}}{{template "room-top" .Data}}{{$d := .Data.Device}}{{$to := print "/device/" $d.ID}}
+<div class="note moved" id="lights">{{icon "lightbulb"}}<div class="grow">The lights have their own tab now.</div><a href="{{$to}}/settings?tab=lights">Open Lights{{icon "chevron-right"}}</a></div>
+<div class="note moved" id="favorites">{{icon "music-2"}}<div class="grow">The favorite playlists are on the Music tab now.</div><a href="{{$to}}/settings?tab=music">Open Music{{icon "chevron-right"}}</a></div>
+<div class="two" id="room"><div class="stack">
+<section class="panel"><form class="stack" method="post" action="{{$to}}/names"><h2>Names</h2>
+<label class="field">Device name<input name="name" value="{{.Data.Name}}" required maxlength="{{.Data.MaxName}}" autocomplete="off"><small>Used here in the admin console.</small></label>
+<label class="field">Home screen title<input id="home_title" name="home_title" value="{{.Data.HomeTitle}}" maxlength="{{.Data.MaxTitle}}" autocomplete="off"><small>Shown on the phone. Leave blank to hide it.</small></label>
+{{template "problem" .}}
+<div class="savebar"><button class="action solid">{{icon "check"}}Save names</button></div></form></section>
+<section class="panel"><h2>Device information</h2>{{template "metric" dict "Name" "Device ID" "Value" (id $d.ID) "Class" ""}}{{template "metric" dict "Name" "System version" "Value" (or $d.Version "Not known yet") "Class" ""}}{{template "metric" dict "Name" "Certificate expires" "Value" (date $d.NotAfter) "Class" ""}}</section>
+<section class="panel"><h3>Remove phone</h3><p class="hint">Permanently revoke this phone’s access to Presto.</p><a class="action danger space" id="remove" href="{{$to}}/revoke">{{icon "trash-2"}}Remove phone</a></section>
+</div>{{template "preview" .Data.Preview}}</div>
+{{template "bottom"}}{{end}}
+
+{{define "playlist"}}{{template "top" .}}{{$to := print "/device/" .Data.Device.ID}}{{$back := print $to "/settings?tab=music"}}
+{{template "task" dict "Page" . "Back" $back "Sub" (print .Data.Device.Name " · Spotify")}}
+<form class="stack" method="post" action="{{$to}}/favorites">
+<label class="field">Playlist name<input name="name" value="{{.Data.Name}}" required maxlength="{{.Data.MaxName}}" placeholder="e.g. Sunday morning" autocomplete="off"></label>
+{{with .Data.Edit}}<input type="hidden" name="uri" value="{{.URI}}"><p class="hint"><a class="text" href="{{.Link}}" rel="noreferrer">Open this playlist in Spotify</a></p>
+{{else}}<label class="field">Spotify playlist link<input name="link" value="{{.Data.Link}}" required maxlength="300" placeholder="https://open.spotify.com/playlist/…" autocomplete="off"><small>In Spotify, choose Share → Copy link.</small></label>{{end}}
+{{template "problem" .}}
+<div class="savebar">{{if .Data.Edit}}<button class="ghost danger" name="do" value="remove" form="remove-playlist">{{icon "trash-2"}}Remove</button><button class="action solid" name="do" value="rename">{{icon "check"}}Save name</button>{{else}}<a class="ghost" href="{{$back}}">Cancel</a><button class="action solid" name="do" value="add">{{icon "check"}}Add playlist</button>{{end}}</div></form>
+{{with .Data.Edit}}<form id="remove-playlist" method="post" action="{{$to}}/favorites" hidden><input type="hidden" name="uri" value="{{.URI}}"></form>{{end}}
+{{template "task-end"}}{{template "bottom"}}{{end}}
+
+{{define "remove"}}{{template "top" .}}{{$to := print "/device/" .Data.ID}}{{$back := print $to "/settings"}}
+{{template "task" dict "Page" . "Back" $back "Sub" "This permanently revokes the device certificate. This phone will never be able to reconnect with this identity."}}
+<form class="stack" method="post" action="{{$to}}/revoke"><label class="row"><input type="checkbox" name="confirm" value="yes" required>I understand this cannot be undone.</label>
+{{template "problem" .}}
+<div class="savebar"><a class="ghost" href="{{$back}}">Cancel</a><button class="action danger needs">{{icon "trash-2"}}Remove phone</button></div></form>
+{{template "task-end"}}{{template "bottom"}}{{end}}
+
+{{define "signout"}}{{template "top" .}}{{$to := print "/device/" .Data.ID}}
+{{template "task" dict "Page" . "Back" (print $to "/music") "Sub" (print "Music will stop and the account will be removed from " .Data.Name ".")}}
+<p>To take away Presto’s access at Spotify too, remove it under <a class="text" href="https://www.spotify.com/account/apps/" rel="noreferrer">Manage apps</a> in the Spotify account.</p>
+{{if not .Data.Online}}<div class="danger">The phone is offline. Only the phone holds the sign-in, so it must be online for this.</div>{{end}}
+{{template "problem" .}}
+<form method="post" action="{{$to}}/music-signout"><div class="savebar"><a class="ghost" href="{{$to}}/music">Cancel</a><button class="action danger">Sign out</button></div></form>
+{{template "task-end"}}{{template "bottom"}}{{end}}

@@ -1,0 +1,51 @@
+{{define "home"}}{{template "top" .}}
+<div class="lead"><div><h1>Devices</h1><p>{{.Data.Online}} of {{len .Data.Devices}} online · Updated just now</p></div>
+{{if .Data.Requests}}<a class="action solid" id="join" href="/enroll">{{icon "smartphone"}}Join request{{if gt (len .Data.Requests) 1}}s{{end}} <span class="count">{{len .Data.Requests}}</span></a>
+{{- else}}<a class="action" id="join" href="/enroll">{{icon "plus"}}Add a phone</a>{{end}}</div>
+{{range .Data.Notes}}{{template "note" .}}{{end}}
+{{if .Data.Devices}}<div class="grid">{{range .Data.Devices}}<article class="panel device">
+<a class="deviceMain" id="open-{{.ID}}" href="/device/{{.ID}}">{{art .Scene}}<div class="grow"><div class="row between"><h2 class="deviceTitle">{{.Name}}</h2>{{icon "chevron-right"}}</div>
+{{template "status" .}}
+<div class="facts">{{if .Status}}<span>{{if and .Online .Charging}}{{icon "battery-charging"}}{{else}}{{icon "battery-medium"}}{{end}}<span class="sr">Battery</span>{{.Status.Power.BatteryPct}}%</span>
+{{if .Status.Storage.TotalBytes}}<span>{{icon "hard-drive"}}{{gb .Status.Storage.FreeBytes}} free</span>{{end}}{{else}}Waiting for status{{end}}</div></div></a>
+<div class="shortcuts"><a id="lights-{{.ID}}" href="/device/{{.ID}}/settings?tab=lights">{{icon "lightbulb"}}Lights<span class="sr"> in {{.Name}}</span></a><b></b><a id="music-{{.ID}}" href="/device/{{.ID}}/settings?tab=music">{{icon "music-2"}}Music<span class="sr"> in {{.Name}}</span></a><b></b><a id="settings-{{.ID}}" href="/device/{{.ID}}/settings">{{icon "settings-2"}}Settings<span class="sr"> of {{.Name}}</span></a></div>
+</article>{{end}}</div>
+{{else}}<section class="panel"><h3>No phones yet</h3><p>Start Presto on your phone to request access.</p></section>{{end}}
+<div class="row between foot"><span class="row">{{icon "server"}}Server online</span><a href="/server">{{with .Storage}}{{gb .Free}}{{end}} free on server {{icon "chevron-right"}}</a></div>
+<section class="recent"><div class="row between"><h2>Recent activity</h2><a class="ghost" href="/log">View all {{icon "arrow-right"}}</a></div>
+<div class="panel">{{range $i, $c := .Data.Changes}}<a class="item" href="/log?open={{.ID}}#change-{{.ID}}"><span class="tileicon{{if eq $i 0}} warm{{end}}">{{icon .Icon}}</span><div class="grow"><h3>{{.Title}}</h3><p>{{.Where}} · {{.Who}}</p></div><time class="time" datetime="{{.TS.Format "2006-01-02T15:04:05Z07:00"}}" title="{{when .TS}}">{{clock .TS}}</time>{{icon "chevron-right"}}</a>{{else}}<p class="item">Nothing has been changed yet.</p>{{end}}</div></section>
+{{template "bottom"}}{{end}}
+
+{{define "enroll"}}{{template "top" .}}
+{{if .Data}}{{template "task" dict "Page" . "Back" "/" "BackName" "Devices" "Sub" "Open a request and compare its ID with the one on the phone."}}
+<div>{{range .Data}}<a class="item" id="request-{{.RequestID}}" href="/enroll/{{.RequestID}}"><span class="tileicon">{{icon "smartphone"}}</span><div class="grow"><h3>{{printf "%.9s" (id .IdentityID)}}…</h3><p>Asked {{clock .CreatedAt}}</p></div>{{icon "chevron-right"}}</a>{{end}}</div>
+{{else}}{{template "task" dict "Page" . "Back" "/" "BackName" "Devices" "Sub" "Start Presto on the new phone."}}
+<p>When it asks to join this server, return to Devices. Compare the ID on both screens before approving the request.</p>
+<div class="savebar"><a class="action solid" href="/">Back to devices</a></div>{{end}}
+{{template "task-end"}}{{template "bottom"}}{{end}}
+
+{{define "approve"}}{{template "top" .}}
+{{template "task" dict "Page" . "Back" "/" "BackName" "Devices" "Sub" "Look at the ID on the phone requesting access."}}
+<div class="focus"><small>Device ID</small><div class="idcode">{{id .Data.Request.IdentityID}}</div></div>
+<form class="stack" method="post" action="/enroll/{{.Data.Request.RequestID}}/approve">
+<label class="field">Device name<input name="name" value="{{.Data.Name}}" required maxlength="60" placeholder="e.g. Office" autocomplete="off"></label>
+<label class="row"><input type="checkbox" name="match" value="yes" required>The ID matches the one on the phone.</label>
+{{template "problem" .}}
+<div class="savebar"><a class="ghost danger" id="reject" href="/enroll/{{.Data.Request.RequestID}}/reject">Reject request</a><button class="action solid needs">{{icon "check"}}Approve phone</button></div></form>
+{{template "task-end"}}{{template "bottom"}}{{end}}
+
+{{define "reject"}}{{template "top" .}}{{$to := print "/enroll/" .Data.Request.RequestID}}
+{{template "task" dict "Page" . "Back" $to "Sub" (print "Device " (id .Data.Request.IdentityID) " will not be enrolled.")}}
+{{template "problem" .}}
+<form method="post" action="{{$to}}/reject"><div class="savebar"><a class="ghost" href="{{$to}}">Cancel</a><button class="action danger">Reject request</button></div></form>
+{{template "task-end"}}{{template "bottom"}}{{end}}
+
+{{define "offline"}}{{template "top" .}}{{$d := .Data.Device}}
+{{template "task" dict "Page" . "Back" "/" "Sub" (print "Last seen " (ago $d.LastSeen) ".")}}
+{{with $d.Status}}<div class="focus"><h3>Last report</h3><p>Battery at {{.Power.BatteryPct}}% · {{printf "%.0f" .Power.TempC}} °C · {{if .Crashes24h}}{{plural .Crashes24h "crash" "crashes"}} in 24 h{{else}}No recent crashes{{end}}</p></div>{{end}}
+<div><h3>1. Check the phone</h3><p>Make sure it is powered on and connected to Wi-Fi.</p></div>
+<div><h3>2. Check the connection</h3><p>{{if .Data.Others}}{{if eq .Data.Others 1}}Another phone is{{else}}Other phones are{{end}} online. Check that this phone can reach the Presto server.{{else}}No other phone is online either. Check the network between the phones and the Presto server.{{end}}</p></div>
+<div><h3>3. Wait for a status report</h3><p>Phones report every 30 seconds. The warning clears when the phone reconnects.</p></div>
+{{template "problem" .}}
+<div class="savebar"><a class="action" href="/device/{{$d.ID}}">{{icon "smartphone"}}View phone</a><a class="action solid" id="again" href="/device/{{$d.ID}}/offline?again">{{icon "refresh-cw"}}Check again</a></div>
+{{template "task-end"}}{{template "bottom"}}{{end}}

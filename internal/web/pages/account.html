@@ -1,0 +1,37 @@
+{{define "login"}}{{template "top" .}}
+{{template "task" dict "Page" . "Sub" "Manage your room controls."}}
+<form class="stack" method="post" action="/login">
+<label class="field">Username<input name="name" autocomplete="username" required autofocus></label>
+<label class="field">Password<input name="password" type="password" autocomplete="current-password" required></label>
+{{template "problem" .}}
+<div class="savebar"><button class="action solid">{{icon "arrow-right"}}Sign in</button></div></form>
+{{template "task-end"}}{{template "bottom"}}{{end}}
+
+{{define "account"}}{{template "top" .}}
+<div class="lead"><div><h1>Account</h1><p>Manage your access to this server.</p></div></div>
+<section class="panel account"><div class="row between wrap"><div class="row"><span class="profile row"><span class="initial" aria-hidden="true">{{initials .Who}}</span></span><div class="grow"><h3>{{.Who}}</h3><p>Administrator</p></div></div>
+<form method="post" action="/logout"><button class="action">{{icon "log-out"}}Sign out</button></form></div>
+{{template "row" dict "To" "/account/password" "ID" "password" "Icon" "key-round" "Color" "" "Name" "Change password" "Text" "Update your admin sign-in."}}</section>
+{{template "bottom"}}{{end}}
+
+{{define "password"}}{{template "top" .}}
+{{template "task" dict "Page" . "Back" "/account" "Sub" "At least 12 characters. Other browsers are signed out."}}
+<form class="stack" method="post" action="/account">
+<input type="hidden" name="username" value="{{.Who}}" autocomplete="username">
+<label class="field">Current password<input name="old" type="password" autocomplete="current-password" required></label>
+<label class="field">New password<input name="new" type="password" autocomplete="new-password" minlength="12" required></label>
+<label class="field">Confirm new password<input name="again" type="password" autocomplete="new-password" minlength="12" required></label>
+{{template "problem" .}}
+<div class="savebar"><a class="ghost" href="/account">Cancel</a><button class="action solid needs">{{icon "key-round"}}Change password</button></div></form>
+{{template "task-end"}}{{template "bottom"}}{{end}}
+
+{{/* Signing a phone in to Spotify, and where Spotify sends the browser back to (without a Device). music.js needs #start, #out and #back. */}}
+{{define "spotify"}}{{template "top" .}}{{$tab := print "/device/" .Data.Device "/settings?tab=music"}}
+{{if .Data.Device}}{{template "task" dict "Page" . "Back" $tab "Sub" "Use a Spotify Premium account for this phone."}}{{else}}{{template "task" dict "Page" . "Sub" "The phone gets the sign-in from this browser."}}{{end}}
+{{with .Data.Music}}{{if .SignedIn}}<div class="focus"><h3>Connected until {{date .Until}}</h3><p>Sign in again before this date to keep music playing.</p></div>{{else if .Stored}}<div class="focus"><h3>The sign-in has ended</h3><p>Sign in again to play music.</p></div>{{end}}{{end}}
+{{if not .Data.ClientID}}<p><span class="danger">Spotify is not set up on this server</span>: its configuration has no spotify_client_id. See “Spotify” in the server's README.</p>
+{{else}}<div>{{if .Data.Device}}<p>Sign-in happens in the admin browser and lasts 180 days. The account goes directly to this phone.</p>{{if not .Data.Online}}<p class="danger">The phone is offline. It must be online to get the sign-in.</p>{{end}}{{end}}<p id="out" role="status"></p></div>{{end}}
+<div class="savebar">{{if .Data.Device}}{{$stored := false}}{{with .Data.Music}}{{$stored = .Stored}}{{end}}{{if $stored}}<a class="ghost danger" id="signout" href="/device/{{.Data.Device}}/music-signout">Sign out</a>{{else}}<a class="ghost" href="{{$tab}}">Cancel</a>{{end}}{{if .Data.ClientID}}<button id="start" type="button" class="action solid" data-device="{{.Data.Device}}"{{if not .Data.Online}} disabled{{end}}>{{icon "music-2"}}{{if $stored}}Renew sign-in{{else}}Connect Spotify{{end}}</button>{{end}}
+{{else}}<a id="back" class="action" href="/" hidden>Back to the phone</a>{{end}}</div>
+{{with .Data.ClientID}}<script src="/music.js" data-client-id="{{.}}"></script>{{end}}
+{{template "task-end"}}{{template "bottom"}}{{end}}

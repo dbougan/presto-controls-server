@@ -15,6 +15,8 @@ const flashName = "__Host-presto-msg"
 type flash struct {
 	Notice  string `json:"n,omitempty"`
 	Problem string `json:"p,omitempty"`
+	// At is the favorite the notice is about; it is shown there then.
+	At string `json:"a,omitempty"`
 }
 
 // done redirects to a page that will show the outcome.
@@ -23,6 +25,11 @@ func done(w http.ResponseWriter, r *http.Request, to, notice string, err error) 
 	if err != nil {
 		f = flash{Problem: err.Error()}
 	}
+	leave(w, r, to, f)
+}
+
+// leave is done with all there is to say.
+func leave(w http.ResponseWriter, r *http.Request, to string, f flash) {
 	if len(f.Problem) > 1000 { // cookies hold 4 KB
 		f.Problem = f.Problem[:1000]
 	}
@@ -33,16 +40,16 @@ func done(w http.ResponseWriter, r *http.Request, to, notice string, err error) 
 }
 
 // outcome returns what done left, once. Call it before writing the page.
-func outcome(w http.ResponseWriter, r *http.Request) (notice, problem string) {
+func outcome(w http.ResponseWriter, r *http.Request) flash {
 	c, err := r.Cookie(flashName)
 	if err != nil {
-		return "", ""
+		return flash{}
 	}
 	http.SetCookie(w, &http.Cookie{Name: flashName, Path: "/", MaxAge: -1, Secure: true, HttpOnly: true, SameSite: http.SameSiteStrictMode})
 	var f flash
 	b, err := base64.RawURLEncoding.DecodeString(c.Value)
 	if err != nil || json.Unmarshal(b, &f) != nil {
-		return "", ""
+		return flash{}
 	}
-	return f.Notice, f.Problem
+	return f
 }

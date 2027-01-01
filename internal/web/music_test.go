@@ -15,6 +15,29 @@ import (
 	"presto-shared/wire"
 )
 
+// connect is a phone coming online. The caller answers what it is sent.
+func (s *site) connect(id string) *websocket.Conn {
+	s.t.Helper()
+	hub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if ws, err := websocket.Accept(w, r, nil); err == nil {
+			s.api.Hub.Serve(context.WithoutCancel(r.Context()), id, ws)
+		}
+	}))
+	s.t.Cleanup(hub.Close)
+	ws, _, err := websocket.Dial(context.Background(), hub.URL, nil)
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	s.t.Cleanup(func() { ws.CloseNow() })
+	for i := 0; !s.api.Hub.Online(id); i++ {
+		if i == 200 {
+			s.t.Fatal("not connected")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	return ws
+}
+
 func TestMusicSignIn(t *testing.T) {
 	s := newSite(t)
 	// Without a login: the way back from Spotify works, the rest doesn't.
@@ -57,16 +80,17 @@ func TestMusicSignIn(t *testing.T) {
 			`{"music":{"signed_in":true,"signed_in_at":%q},"security":{"oem_unlock_allowed":%t}}`, at.Format(time.RFC3339), unlock)); err != nil {
 			t.Fatal(err)
 		}
+		_, _, tab := s.get("/device/" + devID + "/settings?tab=music")
 		_, _, body := s.get("/device/" + devID)
-		return body
+		return body + tab
 	}
-	if b := status(time.Now(), true); !strings.Contains(b, "Signed in</span> until") || strings.Contains(b, "Sign in again") || strings.Contains(b, "never lock") {
+	if b := status(time.Now(), true); !strings.Contains(b, "Signed in until") || strings.Contains(b, "Sign in again") || strings.Contains(b, "never lock") {
 		t.Error("fresh sign-in shown wrong")
 	}
-	if b := status(time.Now().AddDate(0, 0, -160), false); !strings.Contains(b, "Sign in again") || !strings.Contains(b, "never lock") {
+	if b := status(time.Now().AddDate(0, 0, -160), false); !strings.Contains(b, "Sign in again before then") || !strings.Contains(b, "never lock") {
 		t.Error("no warning 20 days before the end, or for a blocked unlock")
 	}
-	if b := status(time.Now().AddDate(0, 0, -200), true); !strings.Contains(b, "Not signed in") {
+	if b := status(time.Now().AddDate(0, 0, -200), true); !strings.Contains(b, "The sign-in has ended") || strings.Contains(b, "Spotify connected") {
 		t.Error("an expired sign-in counts as valid")
 	}
 	if err := s.st.SaveStatus(context.Background(), devID, `{"music":{"signed_in":true,"signed_in_at":"2026-12-16T15:43:00Z",
@@ -74,8 +98,8 @@ func TestMusicSignIn(t *testing.T) {
 		"last_failure":{"at":"2026-12-16T15:45:00Z","result":"failed","step":"connecting to Spotify","after_ms":30000,"why":"no music after 30 s","trouble":"<b>x"}}}`); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, b := s.get("/device/" + devID); !strings.Contains(b, "playing after 4.5 s</p>") ||
-		!strings.Contains(b, "failed after 30.0 s, at the step “connecting to Spotify”. no music after 30 s. Last error seen: &lt;b&gt;x") {
+	if _, _, b := s.get("/device/" + devID + "/settings?tab=music"); !strings.Contains(b, "Playback started successfully at ") || !strings.Contains(b, "after 4.5 s.</p>") ||
+		!strings.Contains(b, "Playback failed at ") || !strings.Contains(b, "after 30.0 s, at the step “connecting to Spotify”. no music after 30 s. Last error seen: &lt;b&gt;x.") {
 		t.Error("the music report isn't shown")
 	}
 }
@@ -105,8 +129,8 @@ func TestMusicSignOut(t *testing.T) {
 		if err := s.st.SaveStatus(ctx, devID, `{"music":`+music+`}`); err != nil {
 			t.Fatal(err)
 		}
-		_, _, b := s.get("/device/" + devID)
-		return strings.Contains(b, `action="`+path+`"`)
+		_, _, b := s.get("/device/" + devID + "/music")
+		return strings.Contains(b, `href="`+path+`"`)
 	}
 	if button(`{"signed_in":false}`) {
 		t.Error("a button on a phone without a sign-in")
@@ -114,28 +138,14 @@ func TestMusicSignOut(t *testing.T) {
 	if !button(`{"signed_in":false,"signed_in_at":"2026-01-01T00:00:00Z"}`) || !button(`{"signed_in":true,"signed_in_at":"2026-12-28T00:00:00Z"}`) {
 		t.Error("no button, though the phone holds a sign-in")
 	}
-	if _, at, b := s.post(path); at != "/device/"+devID || !strings.Contains(b, "still signed in to Spotify") {
+	if _, at, b := s.get(path); at != path || !strings.Contains(b, `action="`+path+`"`) || !strings.Contains(b, "Manage apps") {
+		t.Errorf("no question before signing out: at %s", at)
+	}
+	if _, at, b := s.post(path); at != "/device/"+devID+"/settings" || !strings.Contains(b, "still signed in to Spotify") {
 		t.Errorf("offline phone: at %s", at)
 	}
 
-	// A phone that is connected, and answers what it is told to.
-	hub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if ws, err := websocket.Accept(w, r, nil); err == nil {
-			s.api.Hub.Serve(context.WithoutCancel(r.Context()), devID, ws)
-		}
-	}))
-	defer hub.Close()
-	ws, _, err := websocket.Dial(ctx, hub.URL, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer ws.CloseNow()
-	for i := 0; !s.api.Hub.Online(devID); i++ {
-		if i == 200 {
-			t.Fatal("not connected")
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
+	ws := s.connect(devID)
 	for _, ok := range []bool{false, true} {
 		got := make(chan string, 1)
 		go func() {
@@ -155,7 +165,7 @@ func TestMusicSignOut(t *testing.T) {
 		if strings.Contains(b, "The phone is signed out of Spotify.") != ok || strings.Contains(b, "did not sign out") == ok {
 			t.Errorf("answer %t shown wrong", ok)
 		}
-		if _, _, log := s.get("/log"); strings.Contains(log, "Spotify sign-out") != ok {
+		if _, _, log := s.get("/log"); strings.Contains(log, "Signed out of Spotify") != ok {
 			t.Errorf("answer %t: change log wrong", ok)
 		}
 	}

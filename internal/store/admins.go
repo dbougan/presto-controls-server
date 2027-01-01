@@ -97,6 +97,7 @@ func (s *Store) DeleteSession(ctx context.Context, tokenHash string) error {
 
 // AuditEntry is one line of the change log.
 type AuditEntry struct {
+	ID                            int64
 	TS                            time.Time
 	Who, Action, DeviceID, Detail string
 }
@@ -110,7 +111,7 @@ func (s *Store) Audit(ctx context.Context, who, action, deviceID, detail string)
 
 // RecentAudit returns the newest entries first.
 func (s *Store) RecentAudit(ctx context.Context, limit int) ([]AuditEntry, error) {
-	return s.audit(ctx, `SELECT ts,who,action,device_id,detail FROM audit ORDER BY id DESC LIMIT ?`, limit)
+	return s.audit(ctx, `SELECT id,ts,who,action,device_id,detail FROM audit ORDER BY id DESC LIMIT ?`, limit)
 }
 
 func (s *Store) audit(ctx context.Context, query string, args ...any) ([]AuditEntry, error) {
@@ -123,7 +124,7 @@ func (s *Store) audit(ctx context.Context, query string, args ...any) ([]AuditEn
 	for rows.Next() {
 		var e AuditEntry
 		var ts int64
-		if err := rows.Scan(&ts, &e.Who, &e.Action, &e.DeviceID, &e.Detail); err != nil {
+		if err := rows.Scan(&e.ID, &ts, &e.Who, &e.Action, &e.DeviceID, &e.Detail); err != nil {
 			return nil, err
 		}
 		e.TS = time.Unix(ts, 0).UTC()

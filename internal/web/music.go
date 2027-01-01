@@ -11,10 +11,9 @@ import (
 	"presto-shared/wire"
 )
 
-// musicCSP lets the two sign-in pages run our script and reach Spotify's
-// token address. Every other page stays without JavaScript.
-const musicCSP = "default-src 'none'; style-src 'self'; script-src 'self'; " +
-	"connect-src 'self' https://accounts.spotify.com; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+// musicCSP lets the two sign-in pages also reach Spotify's token address. No
+// other page may connect to anything.
+const musicCSP = pageCSP + "; connect-src 'self' https://accounts.spotify.com"
 
 // SignInLasts is how long Spotify accepts a sign-in.
 const signInLasts = 180 * 24 * time.Hour
@@ -38,11 +37,17 @@ type musicStart struct {
 	Trouble string    `json:"trouble"` // the last error on the way, not always the cause
 }
 
-// Text is the start in one line.
+// Text is the start in one or two sentences.
 func (m musicStart) Text() string {
-	t := fmt.Sprintf("%s: %s after %.1f s", m.At.Local().Format("Mon 2 Jan 15:04:05"), m.Result, float64(m.AfterMS)/1000)
+	at := m.At.Local()
+	when := at.Format("3:04 pm")
+	if at.Format(time.DateOnly) != time.Now().Format(time.DateOnly) {
+		when = at.Format("3:04 pm on Mon, Jan 2, 2006")
+	}
+	after := fmt.Sprintf(" at %s, after %.1f s", when, float64(m.AfterMS)/1000)
+	t := "Playback started successfully" + after
 	if m.Result != "playing" {
-		t += ", at the step “" + m.Step + "”"
+		t = "Playback " + m.Result + after + ", at the step “" + m.Step + "”"
 	}
 	if m.Why != "" {
 		t += ". " + m.Why
@@ -50,7 +55,7 @@ func (m musicStart) Text() string {
 	if m.Trouble != "" && !strings.Contains(m.Why, m.Trouble) {
 		t += ". Last error seen: " + m.Trouble
 	}
-	return t
+	return strings.TrimSuffix(t, ".") + "."
 }
 
 // music reads what the phone says about its Spotify sign-in; nil if nothing.
@@ -84,16 +89,20 @@ func (d device) UnlockBlocked() bool {
 }
 
 // musicData is what the two sign-in pages get; Device is "" on the way back.
-type musicData struct{ Device, ClientID string }
+type musicData struct {
+	Device, ClientID string
+	Online           bool
+	Music            *musicState
+}
 
 func (s *Server) musicPage(w http.ResponseWriter, r *http.Request, who string) {
-	id, err := s.Ops.Srv.Store.GetIdentity(r.Context(), r.PathValue("id"))
-	if err != nil || id.Kind != wire.KindDevice {
-		http.NotFound(w, r)
+	d, ok := s.phone(w, r)
+	if !ok {
 		return
 	}
 	w.Header().Set("Content-Security-Policy", musicCSP)
-	s.render(w, "music", page{Title: "Spotify on " + id.Name, Who: who, Data: musicData{id.ID, s.SpotifyClientID}})
+	s.render(w, "spotify", page{Title: "Spotify on " + d.Name, Nav: "devices", Form: true, Who: who,
+		Data: musicData{d.ID, s.SpotifyClientID, d.Online, d.Music()}})
 }
 
 // musicCallback is where Spotify sends the browser back to. It needs no
@@ -101,7 +110,7 @@ func (s *Server) musicPage(w http.ResponseWriter, r *http.Request, who string) {
 // page holds nothing. The POST that follows does need one.
 func (s *Server) musicCallback(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Security-Policy", musicCSP)
-	s.render(w, "music", page{Title: "Spotify", Data: musicData{"", s.SpotifyClientID}})
+	s.render(w, "spotify", page{Title: "Spotify", Form: true, Data: musicData{ClientID: s.SpotifyClientID}})
 }
 
 func (s *Server) musicSignIn(w http.ResponseWriter, r *http.Request, who string) {

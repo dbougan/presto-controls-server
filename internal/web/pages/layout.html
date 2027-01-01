@@ -1,0 +1,61 @@
+{{define "top"}}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+{{if .Refresh}}<meta http-equiv="refresh" content="{{.Refresh}}">{{end}}
+<title>{{.Title}} · Presto</title>
+<link rel="preload" href="/fonts/Inter_400Regular.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="/fonts/Inter_700Bold.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<script src="/theme.js"></script>
+</head>
+<body data-in="{{if .Who}}yes{{else}}no{{end}}"{{if and (eq .Nav "devices") (eq .Title "Devices")}} data-page="devices"{{end}}{{if .Form}} data-form{{end}}>
+<a class="action skip" href="#content">Skip to the content</a>
+<div class="shell">
+{{if .Who}}<nav class="top" aria-label="Main">
+<a class="brand" href="/"><span class="mark">{{icon "audio-lines"}}</span>Presto</a>
+<div class="links">
+{{template "link" dict "To" "/" "Name" "Devices" "Icon" "smartphone" "Here" (eq .Nav "devices")}}
+{{template "link" dict "To" "/updates" "Name" "Updates" "Icon" "download" "Here" (eq .Nav "updates")}}
+{{template "link" dict "To" "/log" "Name" "Activity" "Icon" "history" "Here" (eq .Nav "activity")}}
+{{template "link" dict "To" "/server" "Name" "Server" "Icon" "server" "Here" (eq .Nav "server")}}
+</div>
+{{with .Storage}}<a class="health" href="/server"><span class="status">Server online</span>
+<progress class="bar" max="100" value="{{printf "%.0f" .UsedPct}}" aria-label="Server storage used"></progress>
+<small>{{gb .Free}} free of {{gb .Total}}</small></a>{{end}}
+{{template "theme"}}
+<a class="profile" href="/account"><span class="initial" aria-hidden="true">{{initials .Who}}</span><span class="usertext">{{.Who}}<small>Administrator</small></span></a>
+</nav>{{else}}<div class="top"><span class="brand row"><span class="mark">{{icon "audio-lines"}}</span>Presto</span>{{template "theme"}}</div>{{end}}
+<main class="body" id="content">
+{{with .Notice}}<div role="status" class="note success">{{icon "check"}}<div class="grow">{{.}}</div></div>{{end}}
+{{if not .Form}}{{with .Error}}<div role="alert" class="note problem">{{icon "circle-alert"}}<div class="grow">{{.}}</div></div>{{end}}{{end}}
+{{end}}
+
+{{define "bottom"}}</main>
+</div>
+<script src="/page.js"></script>
+</body></html>{{end}}
+
+{{define "link"}}<a href="{{.To}}"{{if .Here}} class="here" aria-current="page"{{end}}>{{icon .Icon}}{{.Name}}</a>{{end}}
+
+{{define "theme"}}<button type="button" class="theme js" aria-label="Switch between light and dark">{{icon "moon"}}{{icon "sun"}}<span class="toDark">Dark mode</span><span class="toLight">Light mode</span></button>{{end}}
+
+{{/* A page for one task: task, the form or text, task-end. */}}
+{{define "task"}}<div class="formbox">
+{{with .Back}}<a class="crumb" href="{{.}}">{{icon "arrow-left"}}{{or $.BackName "Back"}}</a>{{end}}
+<section class="panel"><div class="stack"><div><h1>{{.Page.Title}}</h1>{{with .Sub}}<p class="hint">{{.}}</p>{{end}}</div>{{end}}
+{{define "task-end"}}</div></section></div>{{end}}
+{{define "problem"}}{{with .Error}}<div role="alert" class="danger" id="problem">{{.}}</div>{{end}}{{end}}
+
+{{define "lead"}}<div class="lead"><div><h1>{{.Title}}</h1><p>{{.Sub}}</p></div>{{end}}
+
+{{define "status"}}{{if .Online}}<span class="status">Online</span>{{else if .LastSeen}}<span class="status offline">Offline · {{short .LastSeen}}</span>{{else}}<span class="status none">Waiting for first report</span>{{end}}{{end}}
+
+{{define "note"}}<div class="note{{if .Critical}} critical{{end}}">{{icon .Icon}}<div class="grow"><strong>{{.Name}}.</strong> {{.Text}}</div>
+{{with .Severity}}<span class="since">{{upper .}}{{with $.Since}} · <time datetime="{{.Format "2006-01-02T15:04:05Z07:00"}}" title="{{when .}}">{{clock .}}</time>{{end}}</span>{{end}}
+{{if .To}}<a href="{{.To}}">{{.Action}}{{icon "chevron-right"}}</a>{{end}}</div>{{end}}
+
+{{define "row"}}<a class="item"{{with .ID}} id="{{.}}"{{end}} href="{{.To}}"><span class="tileicon {{.Color}}">{{icon .Icon}}</span><div class="grow"><h3>{{.Name}}</h3><p>{{.Text}}</p></div>{{icon "chevron-right"}}</a>{{end}}
+
+{{define "metric"}}<div class="metric"><span class="sub">{{.Name}}</span><strong{{with .Class}} class="{{.}}"{{end}}>{{.Value}}</strong></div>{{end}}

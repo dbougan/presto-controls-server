@@ -1,0 +1,73 @@
+{{define "updates"}}{{template "top" .}}{{$c := .Data.Chosen}}{{$many := gt (len .Data.Updates) 1}}
+<div class="lead"><div><h1>System updates</h1><p>Manage Presto OS and the apps installed with it.</p></div><a class="action solid" id="upload" href="/updates/upload">{{icon "upload"}}Upload update</a></div>
+<div class="stack">
+{{range .Data.Updates}}<section class="panel"><div class="row between wrap"><div class="row"><span class="tileicon{{if eq .ID $c.ID}} warm{{end}}">{{icon "package"}}</span><div class="grow"><h3>System {{.Version}}</h3><p>{{gb .Size}} · Uploaded <time datetime="{{.CreatedAt.Format "2006-01-02T15:04:05Z07:00"}}" title="{{when .CreatedAt}}">{{date .CreatedAt}}</time></p></div></div>
+<div class="toolbar">{{if $many}}{{if eq .ID $c.ID}}<span class="badge warm">{{icon "chevron-down"}}Shown below</span>{{else}}<a class="action" id="choose-{{.ID}}" href="/updates?package={{.ID}}">Choose</a>{{end}}{{end}}<a class="ghost danger" id="delete-{{.ID}}" href="/updates/{{.ID}}/delete">{{icon "trash-2"}}Delete file</a></div></div></section>
+{{else}}<section class="panel"><h3>No update files</h3><p>Upload a signed package to update a phone.</p></section>{{end}}
+<section class="panel"><h2>Phones{{if $many}} and system {{$c.Version}}{{end}}</h2>
+{{range .Data.Devices}}<div class="item"><span class="tileicon">{{icon "smartphone"}}</span><div class="grow"><h3>{{.Name}}</h3><p>{{if not .Online}}{{if .LastSeen}}Offline · Last seen {{short .LastSeen}} ago{{else}}Waiting for first report{{end}}{{else if .Version}}Installed {{.Version}}{{else}}Waiting for status{{end}}{{if .News}}<br>{{template "update" .Status}}{{end}}</p>{{if .Busy}}<progress class="bar" max="100" value="{{.Status.Update.Progress}}" aria-label="Update progress"></progress>{{end}}</div>
+{{if $c.ID}}{{if eq .Version $c.Version}}<span class="badge positive">{{icon "check"}}{{if $.Data.Newest}}Up to date{{else}}Installed{{end}}</span>{{else if not .Online}}<button class="action" disabled>Offline</button>{{else if .Busy}}<button class="action" disabled>{{icon "download"}}{{upper .Status.Update.Phase}}</button>{{else}}<a class="action" id="install-{{.ID}}" href="/updates/{{$c.ID}}/install?device={{.ID}}">Review update</a>{{end}}{{end}}</div>
+{{else}}<p class="hint">No phones yet.</p>{{end}}</section></div>
+<p class="hint space">Phones check the update signature and wait until the room is empty before installing and restarting.</p>
+{{template "bottom"}}{{end}}
+
+{{define "update"}}{{with .Update}}System {{.Version}}: {{if eq .Phase "downloading"}}downloading, {{.Progress}}%
+{{- else if eq .Phase "waiting"}}downloaded, waiting until nobody is there
+{{- else if eq .Phase "installing"}}installing, {{.Progress}}%
+{{- else if eq .Phase "reboot"}}restarting when nobody is there
+{{- else if eq .Phase "done"}}installed
+{{- else}}<span class="danger">failed: {{.Error}}</span>{{end}}{{end}}{{end}}
+
+{{define "install"}}{{template "top" .}}{{$d := .Data.Device}}{{$u := .Data.Update}}{{$back := print "/updates?package=" $u.ID}}
+{{template "task" dict "Page" . "Back" $back "Sub" "This update includes the operating system and Presto apps."}}
+<div class="focus">{{template "metric" dict "Name" "Installed" "Value" (or $d.Version "Not known yet") "Class" ""}}{{template "metric" dict "Name" "New version" "Value" $u.Version "Class" ""}}{{template "metric" dict "Name" "Download" "Value" (gb $u.Size) "Class" ""}}</div>
+<p>The phone will download now. Installation and restart will wait until nobody is in the room.</p>
+{{if not $d.Online}}<div class="danger">The phone is offline. Try again when it is online.</div>{{end}}
+{{template "problem" .}}
+<form method="post" action="/updates/{{$u.ID}}/install"><input type="hidden" name="device" value="{{$d.ID}}"><div class="savebar"><a class="ghost" href="{{$back}}">Cancel</a><button class="action solid"{{if not $d.Online}} disabled{{end}}>{{icon "download"}}Start download</button></div></form>
+{{template "task-end"}}{{template "bottom"}}{{end}}
+
+{{define "deletion"}}{{template "top" .}}
+{{template "task" dict "Page" . "Back" "/updates" "Sub" "This removes the update file from the server. Installed phones keep their current version."}}
+{{template "problem" .}}
+<form method="post" action="/updates/{{.Data.ID}}/delete"><div class="savebar"><a class="ghost" href="/updates">Cancel</a><button class="action danger">{{icon "trash-2"}}Delete file</button></div></form>
+{{template "task-end"}}{{template "bottom"}}{{end}}
+
+{{define "upload"}}{{template "top" .}}
+{{template "task" dict "Page" . "Back" "/updates" "Sub" "Select a signed Presto system package. Uploading will not install it on any phone."}}
+<form class="stack" method="post" action="/updates" enctype="multipart/form-data">
+<div class="field"><label for="package">System package</label><label class="focus row file">{{icon "file-archive"}}<input id="package" name="file" type="file" accept=".zip,application/zip" required></label><small>An OTA zip. Large files take a few minutes: keep this page open until it is done.</small></div>
+{{template "problem" .}}
+<div class="savebar"><a class="ghost" href="/updates">Cancel</a><button class="action solid">{{icon "upload"}}Upload package</button></div></form>
+{{template "task-end"}}{{template "bottom"}}{{end}}
+
+{{define "log"}}{{template "top" .}}
+<div class="lead"><div><h1>Activity</h1><p>A record of changes made to your phones and server.</p></div></div>
+<section class="panel"><h2>Recent changes</h2>
+{{range .Data}}<details id="change-{{.ID}}"{{if .Open}} open{{end}}><summary class="item"><time class="time" datetime="{{.TS.Format "2006-01-02T15:04:05Z07:00"}}">{{clock .TS}}</time><div class="grow"><h3>{{.Title}}</h3><p>{{.Where}} · {{.Who}}</p></div><span class="up">{{icon "chevron-up"}}</span><span class="down">{{icon "chevron-down"}}</span></summary>
+<div class="focus lite"><div>{{when .TS}} · {{.Action}}{{if .DeviceID}} · <a class="text" href="/device/{{.DeviceID}}">{{.Where}}</a>{{end}}</div>{{with .Detail}}<code>{{.}}</code>{{end}}</div></details>
+{{else}}<p class="hint">Nothing yet.</p>{{end}}</section>
+{{template "bottom"}}{{end}}
+
+{{define "server"}}{{template "top" .}}
+<div class="lead"><div><h1>Server</h1><p>Shared settings for all Presto phones.</p></div></div>
+<div class="grid"><section class="panel"><div class="stack"><div class="row"><span class="tileicon warm">{{icon "house"}}</span><h2>Home Assistant</h2></div>
+{{if not .Data.Lights}}<p>This server has no lights.</p>{{else if not .Data.Address}}<div><span class="status none">Not connected yet</span></div><p>Connect once for all phones. The token stays on this server.</p><div><a class="action solid" id="connection" href="/lights/connection">{{icon "settings-2"}}Connect</a></div>
+{{else}}<div>{{if .Data.Problem}}<span class="status offline">Not connected</span>{{else}}<span class="status">Connected</span>{{end}}<p class="hint">{{.Data.Address}}</p>{{with .Data.Problem}}<p class="hint danger" role="alert">{{.}}</p>{{end}}</div>
+<p>Assign a room and Adaptive script in each phone’s Lights tab.</p><div class="toolbar"><a class="action" id="connection" href="/lights/connection">{{icon "settings-2"}}Edit connection</a>{{if .Data.Problem}}<a class="action" href="/server">{{icon "refresh-cw"}}Try again</a>{{end}}</div>{{end}}</div></section>
+<section class="panel"><div class="stack"><div class="row"><span class="tileicon">{{icon "hard-drive"}}</span><h2>Server storage</h2></div>
+<div><div class="row between"><strong>{{gb .Data.Storage.Free}} available</strong><small>{{gb .Data.Storage.Total}} total</small></div><progress class="bar" max="100" value="{{printf "%.0f" .Data.Storage.UsedPct}}" aria-label="Server storage used"></progress></div>
+<p>Free up storage by removing older system update files.</p><div><a class="action" href="/updates">{{icon "download"}}Manage updates</a></div></div></section></div>
+<section class="panel space"><h2>Connections</h2>
+{{template "row" dict "To" "/" "Icon" "smartphone" "Color" "positive" "Name" "Phone status" "Text" (print .Data.Online " connected · Status reports every 30 seconds") "ID" ""}}
+{{template "row" dict "To" "/enroll" "Icon" "smartphone-charging" "Color" "" "Name" "Enrollment" "Text" (or (and .Data.Waiting (print (plural .Data.Waiting "phone" "phones") " waiting for approval")) "No pending requests") "ID" ""}}</section>
+{{template "bottom"}}{{end}}
+
+{{define "connection"}}{{template "top" .}}
+{{template "task" dict "Page" . "Back" .Data.Back "Sub" "This address and token apply to every phone."}}
+<form class="stack" method="post" action="/lights/connection"><input type="hidden" name="device" value="{{.Data.Device}}">
+<label class="field">Server address<input name="address" value="{{.Data.Address}}" required placeholder="https://ha.example.com" autocomplete="off" inputmode="url"></label>
+<label class="field">Long-lived access token<input name="token" type="password" autocomplete="off"{{if .Data.Stored}} placeholder="Stored securely · unchanged"{{else}} required{{end}}><small>{{if .Data.Stored}}Leave it empty to keep the stored one. {{end}}Use a Home Assistant user without admin rights. The token stays on this server.</small></label>
+{{template "problem" .}}
+<div class="savebar"><a class="ghost" href="{{.Data.Back}}">Cancel</a><button class="action solid">{{icon "check"}}{{if .Data.Stored}}Save connection{{else}}Connect{{end}}</button></div></form>
+{{template "task-end"}}{{template "bottom"}}{{end}}

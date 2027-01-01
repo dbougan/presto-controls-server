@@ -39,7 +39,7 @@ func AddAdmin(ctx context.Context, st *store.Store, name string) (string, error)
 func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	ctx, name := r.Context(), r.PostFormValue("name")
 	fail := func(msg string) {
-		s.renderStatus(w, http.StatusUnauthorized, "login", page{Title: "Log in", Error: msg})
+		s.renderStatus(w, http.StatusUnauthorized, "login", page{Title: "Sign in to Presto", Form: true, Error: msg})
 	}
 	if !login.ValidName.MatchString(name) { // also keeps junk out of the failure table
 		fail("Wrong name or password.")
@@ -91,7 +91,9 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request, _ string) {
 
 func (s *Server) changePassword(w http.ResponseWriter, r *http.Request, who string) {
 	ctx, st := r.Context(), s.Ops.Srv.Store
-	fail := func(msg string) { s.render(w, "account", page{Title: "Account", Who: who, Error: msg}) }
+	fail := func(msg string) {
+		s.render(w, "password", page{Title: "Change password", Form: true, Who: who, Error: msg})
+	}
 	hash, err := st.AdminHash(ctx, who)
 	if err != nil {
 		s.internal(w, err)
