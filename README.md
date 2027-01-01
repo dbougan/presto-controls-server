@@ -79,17 +79,13 @@ and `deploy/presto-controls-server.service` by hand.
 `pki/enroll-ca.key` decides who counts as an approved phone. The root key
 never goes on the server.
 
-## License
-
-Released into the public domain under the Unlicense: see `LICENSE`.
-
 ## Room controls
 
 The first three presets and first three favorite playlists are shortcuts on Home.
-The new lighting defaults are Bright (4000 K, 100%), Relax (2700 K, 40%),
+The default presets are Bright (4000 K, 100%), Relax (2700 K, 40%),
 Nightlight (2000 K, 5%) and Party (magenta, orange, teal and purple, 70%).
-An exact copy of the original five defaults follows
-the upgrade. Custom lists stay intact.
+They apply to every phone without a list of its own. An exact copy of the
+former five defaults (Bright, Warm, Cozy, Party, Christmas) counts as none.
 
 Under the phone's Settings → Lights, select an optional Home Assistant script
 for Adaptive. It runs via script.turn_on without arguments. Choose a script
@@ -101,3 +97,7 @@ It sends a lights.state snapshot on the existing channel to each connected
 phone assigned to that room. Only the same fields as a lights GET are sent.
 Allow /api/websocket through the Home Assistant reverse proxy. REST remains
 available when subscriptions fail. Upgrade the server before the controls app.
+
+## License
+
+Released into the public domain under the Unlicense: see `LICENSE`.
